@@ -5,12 +5,12 @@
 #      ./install.sh
 #
 #  Sets the project up (Node, npm ci), proves it works (TypeScript + 700-odd
-#  tests), and offers to push the three APKs onto a phone plugged in over USB.
+#  tests), and offers to push the APK onto a phone plugged in over USB.
 #  On Windows, double-click Install.bat instead.
 # ---------------------------------------------------------------------------
 
-APP_NAME='Momentum'
-APP_BLURB='A local-first Android workout tracker. One tap to log a repeat set.'
+APP_NAME='Momentum Expenses'
+APP_BLURB='A local-first Android expense tracker.'
 APP_ISSUES='https://github.com/semyonsw/momentum-app/issues'
 
 # ===========================================================================
@@ -339,8 +339,8 @@ NEXT_STEPS=(
     'npm run typecheck         TypeScript'
     'npm run lint              what CI runs on every push'
     ''
-    'On the phone: copy the three .apk files across and tap each, or plug the'
-    'phone in and run ./install.sh again to have them pushed over USB.'
+    'On the phone: copy the .apk across and tap it, or plug the phone in and'
+    'run ./install.sh again to have it pushed over USB.'
     ''
     'Building a signed APK yourself: BUILD_ANDROID.md'
 )
@@ -372,20 +372,16 @@ else
     warn 'some tests failed.' 'The install itself is fine; the output is at the end of install.log.'
 fi
 
-step 'Putting the apps on your phone'
-# Since 3.0.0 Momentum is three apps - momentum-{workout,tasks,expenses}-<v>.apk -
-# so the newest APK of EACH is installed, not the newest file in the folder.
+step 'Putting the app on your phone'
+# The newest momentum-expenses-<v>.apk is installed.
 # `sort -V`, not `sort`: plain sort puts 1.10.0 BEFORE 1.9.0 and would push the
 # older APK to the phone the first time a minor version reached double digits.
-# Workout falls back to the 2.x `momentum-<v>.apk` and, before 2.0.0,
-# `workout-tracker-<v>.apk`: the same app under its older names.
 newest() { for pat in "$@"; do
     f="$(ls -1 "$ROOT"/$pat 2>/dev/null | sort -V | tail -1)"
     [ -n "$f" ] && { printf '%s\n' "$f"; return; }
 done; }
 APKS=()
-for found in "$(newest 'momentum-workout-*.apk' 'momentum-[0-9]*.apk' 'workout-tracker-*.apk')" \
-             "$(newest 'momentum-tasks-*.apk')" "$(newest 'momentum-expenses-*.apk')"; do
+for found in "$(newest 'momentum-expenses-*.apk')"; do
     [ -n "$found" ] && APKS+=("$found")
 done
 
@@ -435,7 +431,7 @@ else
             *)
                 for a in "${APKS[@]}"; do install_apk "$a"; done
                 info 'on first launch, ALLOW NOTIFICATIONS - it is the only way the timers reach you off screen.'
-                info 'Tasks and Expenses start empty: in each, Settings > Replace everything from a file, and pick the last Momentum backup.' ;;
+                info 'A first install starts empty: Settings > Replace everything from a file, and pick the last Momentum backup.' ;;
         esac
     fi
 fi

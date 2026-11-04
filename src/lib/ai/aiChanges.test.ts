@@ -78,14 +78,14 @@ describe('new amounts', () => {
       day: TODAY,
       note: 'lunch',
     });
-    expect(amount({ id: 'c_salary', number: 5000 })?.direction).toBe('income');
+    expect(amount({ id: 'c_salary', number: 5000 })).toMatchObject({ direction: 'income' });
   });
 
   it('files it under a named account, and only one the context knows', () => {
-    expect(amount({ id: 'c_food', number: 10, account: 'card' })?.accountId).toBe('card');
-    expect(amount({ id: 'c_food', number: 10, account: 'vault' })).not.toHaveProperty(
-      'accountId',
-    );
+    expect(amount({ id: 'c_food', number: 10, account: 'card' })).toMatchObject({
+      accountId: 'card',
+    });
+    expect(amount({ id: 'c_food', number: 10, account: 'vault' })).not.toHaveProperty('accountId');
   });
 
   it('refuses zero, a negative, an unknown category and a day still to come', () => {

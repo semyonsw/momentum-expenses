@@ -115,12 +115,7 @@ import { SparkleCircle } from '../components/AiEntryCard';
 import { useAi } from '../state/aiStore';
 import { requestBackup, runBackupNow, type BackupRun } from '../hooks/useAutoBackup';
 import { describeBackupAge, failureNeedsFolder } from '../lib/autoBackup';
-import {
-  describeCounts,
-  parseBackup,
-  type BackupCounts,
-  type BackupEnvelope,
-} from '../lib/backup';
+import { describeCounts, parseBackup, type BackupCounts, type BackupEnvelope } from '../lib/backup';
 import {
   describeError,
   folderLabel,
@@ -133,11 +128,7 @@ import { csvBaseName } from '../lib/csv';
 import { useLanguage, useT } from '../hooks/useT';
 import { commit, tap } from '../lib/feedback';
 import { LANGUAGES, LANGUAGE_LABELS, LANGUAGE_NAMES, type Language } from '../lib/i18n';
-import {
-  applyBackup,
-  exportCsvText,
-  restorableCounts,
-} from '../state/dataTransfer';
+import { applyBackup, exportCsvText, restorableCounts } from '../state/dataTransfer';
 import { SuccessPopup } from '../components/SuccessPopup';
 import { useSettings } from '../state/settingsStore';
 import { THEME_PRESETS, themeColors, themeName, type ThemePreset } from '../lib/theme';

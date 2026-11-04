@@ -20,6 +20,9 @@
 
 import { AI_SECTION, type AiSection } from './ai/aiSchema';
 
-export function aiCardShown(dismissed: readonly AiSection[] | undefined, chatted: boolean): boolean {
+export function aiCardShown(
+  dismissed: readonly AiSection[] | undefined,
+  chatted: boolean,
+): boolean {
   return !chatted && !(dismissed ?? []).includes(AI_SECTION);
 }

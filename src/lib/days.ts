@@ -211,7 +211,20 @@ export function formatShortDay(key: string, lang: Language = 'en'): string {
   return `${date.getDate()} ${names[date.getMonth()]}`;
 }
 
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 /**
  * "8 AUG" — the chart's axis form: no year, no weekday, the shortest

@@ -8,35 +8,33 @@ follow-up**. After every change, without being asked:
 
 1. **Bump the version.** `app.json` (`version` and `android.versionCode`, both) and
    `package.json`. Patch bump unless the change is bigger than that.
-2. **Build the three APKs** (below) and copy them to the repo root as
-   `momentum-{workout,tasks,expenses}-<version>.apk`. `tools/release-apk.sh` does
-   steps 2 and 3, verification included; `tools/release-apk.sh tasks` does one.
+2. **Build the APK** (below) and copy it to the repo root as
+   `momentum-expenses-<version>.apk`. `tools/release-apk.sh` does steps 2 and 3,
+   verification included.
 3. **Commit and push to `main`.** Short, plain commit message — one line, no essay.
 
-The point of step 2 is that the user copies those files to the phone and installs
-each over the old one. Leave the previous APK of each app on disk as a rollback;
-do not delete it. (Workout's rollbacks include the 2.x `momentum-<version>.apk`
-and, before 2.0.0, `workout-tracker-*.apk`: the same app under older names.)
+The point of step 2 is that the user copies that file to the phone and installs
+it over the old one. Leave the previous APK on disk as a rollback; do not delete
+it.
 
-## Three apps, one tree
+## One app: Expenses
 
-Since 3.0.0 Workout, Tasks and Expenses are separate apps. One codebase, a
-build-time switch: `EXPO_PUBLIC_APP_VARIANT` = `workout` (also: unset) | `tasks` |
-`expenses`. `app.config.js` turns `app.json` (which IS Workout) into the other
-two; `src/lib/appVariant.ts` is the bundle's copy, which Metro inlines as a
-literal. Decisions take the variant as a parameter, so tests cover all three
-without env tricks — under vitest/jest it is `workout`.
+This is Momentum's money section as a standalone app. Momentum was split into
+Workout, Tasks and Expenses at 3.0.0 from one tree with a build-time variant
+switch; this repo has no switch, no `app.config.js`, and no training, tasks or
+Health Connect code. `app.json` is the whole config.
 
-| App | Package | Notes |
-| --- | --- | --- |
-| Workout | `com.semyonsw.workouttracker` | the phone's existing install; updates in place. Its store still holds the 2.x tasks and money: never delete them, just don't show them |
-| Tasks | `com.semyonsw.momentum.tasks` | new install, starts empty |
-| Expenses | `com.semyonsw.momentum.expenses` | new install, starts empty |
+| Package | Notes |
+| --- | --- |
+| `com.semyonsw.momentum.expenses` | NEVER change it: the phone's 3.0.0 install updates in place only under this package and the debug key |
 
-Tasks and Expenses are filled by importing a backup in their Settings (a combined
-2.x backup carries every section). Health Connect — permission and plugin — is
-Workout's alone. Icons: `assets/{icon,adaptive-icon}-<variant>.png`; Workout's are
-the 2.x mark, the other two come from `tools/make-icons.py`.
+**Persisted keys are the data.** The zustand persist names `money`, `settings`,
+`ai`, the SecureStore key `ai.google.apiKey` and the auto-backup prefix
+`momentum-expenses-backup-` must stay byte-identical to 3.0.0's — renaming one
+makes the update open empty. The backup format stays `workout-tracker-backup`
+version 2; importing a combined 2.x backup takes only its money, settings and
+Expenses chats (`src/lib/backup.test.ts`). Icons: `assets/{icon,adaptive-icon}.png`,
+the wallet mark.
 
 ## Building the APK
 
@@ -46,9 +44,8 @@ points at it). If it is gone, reinstall: cmdline-tools, `platforms;android-35`,
 `ndk;27.1.12297006`, `cmake;3.22.1`.
 
 ```bash
-export EXPO_PUBLIC_APP_VARIANT=tasks                  # for BOTH steps
 node node_modules/expo/bin/cli prebuild -p android --clean
-rm -rf /tmp/metro-*                                   # see "variant traps" below
+rm -rf /tmp/metro-*
 cd android
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 export ANDROID_HOME=/root/android-sdk ANDROID_SDK_ROOT=/root/android-sdk
@@ -57,29 +54,18 @@ export ANDROID_HOME=/root/android-sdk ANDROID_SDK_ROOT=/root/android-sdk
   -PWT_KEY_ALIAS=androiddebugkey -PWT_KEY_PASSWORD=android
 ```
 
-Takes ~10 minutes per app; run it in the background. Output lands at
-`android/app/build/outputs/apk/release/app-release.apk`, and the next variant's
+Takes ~10 minutes; run it in the background. Output lands at
+`android/app/build/outputs/apk/release/app-release.apk`, and the next
 `prebuild --clean` deletes it — copy it out first.
 
-### The variant traps
-
-- **`npx expo` does not see the variant from WSL.** The `.bin/expo` shim in this
-  shared tree execs the Windows `node.exe`, and a Windows process gets none of
-  WSL's environment — so `EXPO_PUBLIC_APP_VARIANT=tasks npx expo prebuild`
-  silently prebuilds Workout. Call `node node_modules/expo/bin/cli`. Check with
-  `EXPO_PUBLIC_APP_VARIANT=tasks node node_modules/expo/bin/cli config --type public`.
-- **`--clean`, every variant.** The package, label, icon and plugin list all
-  change, and prebuild does not take things back out of an existing `android/`.
-  It regenerates `android/app/debug.keystore` — the same stock bytes — and
-  `local.properties`, so re-point that at the Linux SDK after it.
-- **Metro's cache leaks the previous variant.** Its transform cache is not keyed
-  on env values, so a cached `appVariant.ts` ships the last build's literal.
-  Delete `/tmp/metro-*` and pass `--reset-cache` (the script sets
-  `extraPackagerArgs` in the generated `build.gradle`).
-- **Probe the variant, not the variant name.** All three names are in every
-  bundle (`APP_VARIANTS`), so grepping for `tasks` proves nothing. The script
-  sets `EXPO_PUBLIC_BUILD_MARK=momentum-build-<variant>-<version>`, which
-  `appVariant.ts` inlines, and greps the bundle for exactly that.
+- **`npx expo` from WSL runs Windows node.** The `.bin/expo` shim in a shared
+  Windows/WSL tree execs `node.exe`; call `node node_modules/expo/bin/cli`.
+- **`prebuild --clean`** regenerates `android/app/debug.keystore` — the same stock
+  bytes — and `local.properties`, so re-point that at the Linux SDK after it.
+- **Metro's cache** can ship stale JS: delete `/tmp/metro-*` and pass
+  `--reset-cache` (the script sets `extraPackagerArgs` in the generated
+  `build.gradle`). The script greps the built bundle for
+  `momentum-expenses-backup-`, a string only this app's JS carries.
 
 ### THE OTHER TRAP: one `node_modules`, two operating systems
 
@@ -136,8 +122,7 @@ The same build, with the paths it actually has (installed 2026-08-30): JDK 17 at
 `sdk.dir=E\:\\android-sdk` — Java-properties escaping, so that is a real
 double backslash in the file. Set `JAVA_HOME`/`ANDROID_HOME` per command, since
 neither is on the machine's PATH, and call `gradlew.bat` with the same flags. There
-`npx expo` is native and does see `$env:EXPO_PUBLIC_APP_VARIANT`; set it per
-variant the same way.
+`npx expo` is native.
 
 **THE ONE TRAP: `ninja: error: Filename longer than 260 characters`.** The C++
 codegen step writes object paths that embed the project's absolute path twice, and
@@ -149,24 +134,10 @@ it as `ninja-1.10.2.exe.bak`. Reinstalling the SDK's cmake package undoes it.
 
 ## Native dependencies
 
-Two, and both are config-plugin-driven, so `npx expo prebuild -p android` is what
-applies them:
-
-- **`react-native-health-connect`** writes a finished workout to Health Connect
-  (`src/lib/healthConnect.ts`). Workout only: `app.config.js` drops its plugin
-  and permission from Tasks and Expenses, and the shell only writes from Workout.
-  The library itself is still LINKED into all three: unlinking it with a
-  `react-native.config.js` was tried and breaks the build, because the package
-  also ships an Expo module (`react-native-health-connect-expo`) that Expo
-  autolinks anyway and that cannot configure without the RN project. It is `require`d lazily inside a `try`, so the app
-  runs identically in a build that does not contain it — which is what makes it
-  removable by deleting the dependency and the plugin entry. It needs
-  `android.permission.health.WRITE_EXERCISE` in `app.json`'s `permissions` (the
-  plugin adds the rationale intent-filters but NOT the permission itself) and it
-  forces `minSdkVersion` 26.
-- **`expo-build-properties`** exists only to set that `minSdkVersion`. Check
-  `android/gradle.properties` says `android.minSdkVersion=26` after a prebuild;
-  Health Connect will not compile below it.
+All config-plugin-driven, so `npx expo prebuild -p android` is what applies them
+(`expo-notifications`, `expo-secure-store`, `expo-build-properties` for
+`useLegacyPackaging`, and `plugins/withReleaseSigning.js`). Health Connect was
+Workout's and is gone, with its permission and its `minSdkVersion` 26 pin.
 
 `android/app/debug.keystore` is the key the phone's install is signed with
 (SHA-256 `FA:C6:17:45…`, `CN=Android Debug`) — and it is NOT a unique file. This
@@ -183,13 +154,13 @@ updates the phone normally. Proof, on any machine, in two commands:
 ```bash
 keytool -list -v -keystore android/app/debug.keystore -storepass android \
   -alias androiddebugkey | grep SHA256                    # FA:C6:17:45…
-apksigner verify --print-certs workout-tracker-1.6.0.apk  # the same digest
+apksigner verify --print-certs momentum-expenses-3.0.0.apk # the same digest
 ```
 
 What this does NOT mean is that the signing key stops mattering. Android
 identifies an app by package name + key, so an APK signed with anything else
 still cannot update the install, and the uninstall that would let it through
-still deletes the training log. It means the failure mode is a build configured
+still deletes the data. It means the failure mode is a build configured
 to sign with the WRONG key — `plugins/withReleaseSigning.js` reaching for
 `WT_STORE_FILE`, or a real release keystore appearing later — not a lost file.
 So check the fingerprint on the built APK, every release, with the `apksigner`
@@ -201,16 +172,14 @@ line below. That check is the one that can actually fail.
 export PATH="/root/android-sdk/build-tools/36.0.0:$PATH"
 apksigner verify --print-certs <apk> | grep "certificate DN"   # CN=Android Debug
 aapt2 dump badging <apk> | head -1                             # package name, versionCode/Name
-aapt2 dump badging <apk> | grep -E "permission|microphone"     # no RECORD_AUDIO; health.* in Workout only
+aapt2 dump badging <apk> | grep -E "permission|microphone"     # no RECORD_AUDIO, no health.*
 ```
 
-Per APK, the package must be the variant's — one built as the wrong variant
-installs beside the real app instead of over it.
-
-`RECORD_AUDIO` is the one that bites: `expo-audio`'s AAR manifest declares it and
-the merger takes the union, so grepping `AndroidManifest.xml` reports success while
-the APK asks for the mic. `plugins/withoutMicrophone.js` removes it at merge time,
-and the only honest check reads the built file.
+The package must be `com.semyonsw.momentum.expenses` — one built under any other
+installs beside the real app instead of over it. `expo-audio` (whose AAR declared
+`RECORD_AUDIO`) is no longer a dependency, but the permission check stays: the
+manifest merger takes the union of every library's permissions, so only the built
+file is honest.
 
 Worth also grepping `assets/index.android.bundle` inside the APK for a string your
 change introduced — it is the one proof the JS that shipped is the JS you wrote.
@@ -234,7 +203,7 @@ other half of the proof.
 
 ## `.gitignore` has `*.apk`
 
-The committed APKs are force-added. `git add -f momentum-<variant>-<version>.apk`,
+The committed APKs are force-added. `git add -f momentum-expenses-<version>.apk`,
 or the release quietly contains no release.
 
 ## Before committing

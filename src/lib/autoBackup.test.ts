@@ -270,13 +270,7 @@ describe('overwriting without truncation', () => {
 
 describe('why a write did not happen', () => {
   it('asks for a folder only when a folder would fix it', () => {
-    const all: BackupFailure[] = [
-      'no-folder',
-      'access',
-      'off',
-      'not-ready',
-      'write',
-    ];
+    const all: BackupFailure[] = ['no-folder', 'access', 'off', 'not-ready', 'write'];
     expect(all.filter(failureNeedsFolder)).toEqual(['no-folder', 'access']);
   });
 
