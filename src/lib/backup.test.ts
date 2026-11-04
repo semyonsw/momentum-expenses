@@ -10,14 +10,15 @@ import {
   type BackupPayload,
 } from './backup';
 
+const money = {
+  accounts: [{ id: 'cash' }],
+  categories: [{ id: 'food' }],
+  amounts: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }],
+};
+
 const payload = (over: Partial<BackupPayload> = {}): BackupPayload => ({
-  settings: { restSecondsBetweenSets: 90 },
-  exercises: [{ id: 'ex_1' }, { id: 'ex_2' }],
-  routines: [{ id: 'r_1' }],
-  workouts: [
-    { id: 'w_1', sets: [{}, {}, {}] },
-    { id: 'w_2', sets: [{}] },
-  ],
+  settings: { currencyCode: 'AMD' },
+  money,
   ...over,
 });
 
@@ -28,23 +29,27 @@ describe('the envelope', () => {
     const file = JSON.parse(serializeBackup(payload()));
 
     expect(file.format).toBe(BACKUP_FORMAT);
+    expect(file.format).toBe('workout-tracker-backup');
     expect(file.version).toBe(BACKUP_VERSION);
+    expect(file.version).toBe(2);
     expect(typeof file.exportedAt).toBe('string');
   });
 
   it('counts what is actually in it, not what anyone claims', () => {
-    // Sets are counted across workouts: it is the number that says how much
-    // training is in the file, and it is the one a restore is checked against.
-    expect(countPayload(payload())).toEqual({
-      exercises: 2,
-      routines: 1,
-      workouts: 2,
-      sets: 4,
-    });
+    expect(countPayload(payload())).toEqual({ amounts: 3 });
   });
 
-  it('survives a workout whose sets array is missing rather than counting NaN', () => {
-    expect(countPayload(payload({ workouts: [{ id: 'w_1' }] })).sets).toBe(0);
+  it('survives a money log whose amounts are missing rather than counting NaN', () => {
+    expect(countPayload(payload({ money: { accounts: [] } })).amounts).toBe(0);
+  });
+
+  it('counts the open chat once and every past chat', () => {
+    const aiChats = {
+      chats: { Expenses: [{ id: 'm1' }, { id: 'm2' }] },
+      archive: { Expenses: [{ id: 'c1' }, { id: 'c2' }] },
+      proposals: {},
+    };
+    expect(countPayload(payload({ aiChats })).chats).toBe(3);
   });
 
   it('is pretty-printed, because a backup you cannot read is a promise', () => {
@@ -52,6 +57,13 @@ describe('the envelope', () => {
 
     expect(text).toContain('\n  "format"');
     expect(text.endsWith('\n')).toBe(true);
+  });
+
+  it('carries no training and no tasks — a Momentum Workout reader refuses it, never empties', () => {
+    const file = JSON.parse(serializeBackup(payload()));
+    for (const key of ['exercises', 'routines', 'workouts', 'tasks']) {
+      expect(file).not.toHaveProperty(key);
+    }
   });
 });
 
@@ -64,15 +76,13 @@ describe('reading one back', () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.envelope.exercises).toEqual(original.exercises);
-    expect(result.envelope.routines).toEqual(original.routines);
-    expect(result.envelope.workouts).toEqual(original.workouts);
+    expect(result.envelope.money).toEqual(original.money);
     expect(result.envelope.settings).toEqual(original.settings);
-    expect(result.counts.sets).toBe(4);
+    expect(result.counts.amounts).toBe(3);
   });
 
   it('refuses text that is not JSON', () => {
-    const result = parseBackup('{"format": "workout-tracker-backup", "exer');
+    const result = parseBackup('{"format": "workout-tracker-backup", "mon');
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -82,8 +92,7 @@ describe('reading one back', () => {
 
   it('refuses a file from a NEWER format rather than half-reading it', () => {
     // Written against BACKUP_VERSION rather than a literal: this assertion is
-    // about the RULE, and a hard-coded 1 turned into a silent no-op the moment
-    // the envelope was bumped to carry the tasks and the money.
+    // about the RULE.
     const text = serializeBackup(payload()).replace(
       `"version": ${BACKUP_VERSION}`,
       '"version": 99',
@@ -101,43 +110,108 @@ describe('reading one back', () => {
     expect(parseBackup('"a string"').ok).toBe(false);
   });
 
-  it('accepts a hand-edited file that lost its format field but kept the rows', () => {
+  it('says an empty file of ours is empty, and a file of training has no expenses', () => {
+    const empty = parseBackup(JSON.stringify({ format: BACKUP_FORMAT, version: 2 }));
+    expect(empty.ok || empty.error).toMatch(/empty/);
+    const training = parseBackup(
+      JSON.stringify({ format: BACKUP_FORMAT, version: 2, exercises: [], workouts: [] }),
+    );
+    expect(training.ok || training.error).toBe('That file has no expenses in it.');
+  });
+
+  it('accepts a hand-edited file that lost its format field but kept the money', () => {
     const text = serializeBackup(payload()).replace(`"format": "${BACKUP_FORMAT}",`, '');
     const result = parseBackup(text);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.counts.workouts).toBe(2);
-  });
-
-  it('treats a missing collection as empty rather than as a reason to refuse', () => {
-    const result = parseBackup(
-      JSON.stringify({ format: BACKUP_FORMAT, version: 1, workouts: [{ id: 'w', sets: [] }] }),
-    );
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.envelope.exercises).toEqual([]);
-    expect(result.envelope.routines).toEqual([]);
+    expect(result.counts.amounts).toBe(3);
   });
 
   it('recounts rather than trusting the counts written in the file', () => {
-    const text = serializeBackup(payload()).replace('"workouts": 2', '"workouts": 900');
+    const text = serializeBackup(payload()).replace('"amounts": 3', '"amounts": 900');
     const result = parseBackup(text);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.counts.workouts).toBe(2);
+    expect(result.counts.amounts).toBe(3);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+
+describe('files from Momentum', () => {
+  it('a combined 2.x backup gives up its money, settings and Expenses chats, nothing else', () => {
+    const combined = {
+      format: BACKUP_FORMAT,
+      version: 2,
+      exportedAt: '2026-11-03T09:00:00.000Z',
+      settings: { currencyCode: 'USD', restSecondsBetweenSets: 90 },
+      exercises: [{ id: 'ex_1' }],
+      routines: [],
+      workouts: [{ id: 'w', sets: [{}] }],
+      tasks: { tasks: [{ id: 't' }], log: {} },
+      money,
+      aiChats: {
+        chats: { Workout: [{ id: 'w1' }], Tasks: [], Expenses: [{ id: 'e1' }] },
+        archive: { Workout: [{ id: 'old' }], Expenses: [] },
+        proposals: { p1: {} },
+      },
+    };
+    const result = parseBackup(JSON.stringify(combined));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { envelope, counts } = result;
+    expect(envelope.money).toEqual(money);
+    expect(envelope.settings).toEqual(combined.settings);
+    expect(envelope).not.toHaveProperty('workouts');
+    expect(envelope).not.toHaveProperty('tasks');
+    expect(envelope.aiChats).toMatchObject({
+      chats: { Expenses: [{ id: 'e1' }] },
+      archive: { Expenses: [] },
+    });
+    expect((envelope.aiChats as { chats: object }).chats).not.toHaveProperty('Workout');
+    // What the confirmation sheet says: the money and the one Expenses chat.
+    expect(counts).toEqual({ amounts: 3, chats: 1 });
+  });
+
+  it('a 3.0.0 Expenses backup reads as it was written', () => {
+    const file = {
+      format: BACKUP_FORMAT,
+      version: 2,
+      exportedAt: '2026-11-03T09:00:00.000Z',
+      counts: { amounts: 3, chats: 0 },
+      settings: { currencyCode: 'AMD' },
+      money,
+      aiChats: { chats: { Expenses: [] }, archive: { Expenses: [] }, proposals: {} },
+    };
+    const result = parseBackup(JSON.stringify(file));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.envelope.money).toEqual(money);
+    expect(result.counts).toEqual({ amounts: 3, chats: 0 });
+  });
+
+  it('a Momentum Tasks backup has nothing for this app, and says so', () => {
+    const file = { format: BACKUP_FORMAT, version: 2, settings: {}, tasks: { tasks: [], log: {} } };
+    const result = parseBackup(JSON.stringify(file));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe('That file has no expenses in it.');
+  });
+
+  it('what this app writes is a file the 3.0.0 Expenses build reads: money present, v2', () => {
+    const file = JSON.parse(serializeBackup(payload()));
+    expect(file.version).toBe(2);
+    expect(file.money).toEqual(money);
+    expect(file.settings).toEqual({ currencyCode: 'AMD' });
   });
 });
 
 describe('describeCounts', () => {
   it('reads as a sentence a human would say, singulars included', () => {
-    expect(describeCounts({ workouts: 1, sets: 1, exercises: 1, routines: 1 })).toBe(
-      '1 workout · 1 set · 1 exercise · 1 routine',
-    );
-    expect(describeCounts({ workouts: 42, sets: 512, exercises: 88, routines: 6 })).toBe(
-      '42 workouts · 512 sets · 88 exercises · 6 routines',
-    );
+    expect(describeCounts({ amounts: 1 })).toBe('1 amount');
+    expect(describeCounts({ amounts: 412, chats: 3 })).toBe('412 amounts · 3 AI chats');
+    expect(describeCounts({ amounts: 0, chats: 0 })).toBe('0 amounts');
   });
 });

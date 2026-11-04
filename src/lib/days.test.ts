@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   clampHour,
   clampMinute,
+  formatChartDate,
   formatClockTime,
   formatLongDay,
   formatMonth,
@@ -72,5 +73,12 @@ describe('the Russian dates', () => {
   it('leaves English exactly as it was', () => {
     expect(formatMonth(2026, 8)).toBe('September 2026');
     expect(formatLongDay('2026-09-12')).toBe('12 September 2026');
+  });
+});
+
+describe('the chart axis date', () => {
+  it('is the short month, upper-cased, genitive in Russian', () => {
+    expect(formatChartDate('2026-08-08T10:00:00.000Z')).toBe('8 AUG');
+    expect(formatChartDate('2026-09-12T10:00:00.000Z', 'ru')).toBe('12 СЕНТЯБРЯ');
   });
 });

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { balanceOf, balanceOfAccount } from '../lib/money';
-import { seedTasks, useTasks } from './tasksStore';
 import { sanitizeMoney, seedAccounts, seedCategories, useMoney } from './moneyStore';
 
 /**
@@ -19,7 +18,6 @@ afterEach(() => {
   useMoney
     .getState()
     .importMoney({ accounts: seedAccounts, categories: seedCategories, amounts: [] });
-  useTasks.getState().importTasks({ tasks: seedTasks('2026-01-01'), log: {} });
 });
 
 describe('sanitizing', () => {
@@ -123,21 +121,6 @@ describe('recording an amount', () => {
     const [amount] = useMoney.getState().amounts;
     expect(amount.note).toBe('taxi to the gym');
     expect(amount.value).toBe(401);
-  });
-
-  /*
-   * Until 3.0.0 this answered the Track expenses task by itself. Since the split
-   * no app shows both the amounts and the tasks (`settingsScope.autoTickOffered`),
-   * so an amount ticking a task list nobody here can see would only be writing
-   * marks the user never made into the copy a backup carries to the Tasks app.
-   * The tick itself is still `tasksStore.tickAuto`'s, and tested there.
-   */
-  it('no longer answers the Track expenses task: no app holds both logs', () => {
-    const money = useTasks.getState().tasks.find((task) => task.auto === 'money');
-    if (!money) throw new Error('the seed no longer ships an auto-ticked money task');
-
-    useMoney.getState().addAmount(draft);
-    expect(Object.keys(useTasks.getState().log[money.id] ?? {})).toHaveLength(0);
   });
 });
 

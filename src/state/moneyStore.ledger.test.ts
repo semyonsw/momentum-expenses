@@ -2,7 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { balanceOf, balanceOfAccount } from '../lib/money';
-import { seedTasks, useTasks } from './tasksStore';
 import {
   sanitizeMoney,
   seedAccounts,
@@ -36,7 +35,6 @@ afterEach(() => {
   useMoney
     .getState()
     .importMoney({ accounts: seedAccounts, categories: seedCategories, amounts: [] });
-  useTasks.getState().importTasks({ tasks: seedTasks('2026-01-01'), log: {} });
 });
 
 const food: AmountDraft = {

@@ -211,6 +211,22 @@ export function formatShortDay(key: string, lang: Language = 'en'): string {
   return `${date.getDate()} ${names[date.getMonth()]}`;
 }
 
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * "8 AUG" — the chart's axis form: no year, no weekday, the shortest
+ * unambiguous label under a dot.
+ *
+ * The phone's own calendar day, not UTC's: an instant is stored as UTC, but a
+ * label is a claim about the user's day. Russian takes the genitive month —
+ * `12 СЕНТЯБРЯ`, never `12 СЕНТЯБРЬ`.
+ */
+export function formatChartDate(iso: string, lang: Language = 'en'): string {
+  const date = new Date(iso);
+  const months = lang === 'ru' ? MONTH_NAMES_RU_OF : MONTHS_SHORT;
+  return `${date.getDate()} ${months[date.getMonth()]}`.toUpperCase();
+}
+
 /**
  * `HH:MM` on a 24-hour clock, from a number of hours and minutes.
  *

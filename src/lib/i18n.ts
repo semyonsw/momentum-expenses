@@ -415,6 +415,7 @@ const RU: Record<string, string> = {
   'Change the time interval.': 'Сменить период.',
   year: 'год',
   'Everything recorded': 'Всё, что записано',
+  'Everything you entered is saved.': 'Всё, что вы ввели, сохранено.',
   'Add category': 'Добавить категорию',
   /* --- the subsections: where the money physically is ----------------
      `Cash` and `Online` themselves are NOT here: an account's name is user data

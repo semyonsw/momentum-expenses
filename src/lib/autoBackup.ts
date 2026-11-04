@@ -8,7 +8,7 @@
  *
  * `lib/backup.ts` opens with the reason this exists: everything the user owns lives
  * on one phone, and "a backup is the only thing standing between a year of
- * training and a factory reset". It then made that backup a BUTTON — which means
+ * spending and a factory reset". It then made that backup a BUTTON — which means
  * the protection is only ever as good as the user's memory of a screen they have
  * no other reason to open. A log worth a year is not defended by a menu item.
  *
@@ -16,7 +16,7 @@
  *
  * It used to be "on launch, if the last copy is N days old". That meant the copy
  * was, by design, up to a week behind — a phone dropped on Sunday lost the week's
- * training, the expenses and every chat since Monday. The folder is granted once
+ * expenses and every chat since Monday. The folder is granted once
  * and writing one JSON file costs milliseconds, so there is no reason for the copy
  * to be behind the phone at all: every persisted change rewrites it, debounced so
  * a burst is one write (`lib/backupScheduler.ts`), and `hooks/useAutoBackup.ts`
@@ -35,30 +35,29 @@
  * (`Settings.autoBackupFolderUri`), and asked for again only when Android says the
  * access is actually gone.
  *
- * ── ONE FILE PER APP, NAMED BY THE DAY ─────────────────────────────────────
+ * ── ONE FILE, NAMED BY THE DAY ────────────────────────────────────────────
  *
- * `momentum-workout-backup-2026-10-15.json` (and `momentum-tasks-backup-…`,
- * `momentum-expenses-backup-…` — `backupPrefix` in `lib/appVariant.ts`). ONE such
- * file per app in the folder: within a day it is overwritten in place (its URI is
+ * `momentum-expenses-backup-2026-10-15.json` (`BACKUP_FILE_PREFIX`). ONE such
+ * file in the folder: within a day it is overwritten in place (its URI is
  * remembered, because SAF finds files by URI, not by name), and the first write
  * of a new day creates the new day's file and then deletes the old one — create
  * first, so the folder never holds zero. The date in the name is what lets
  * somebody looking at the folder see, without opening anything, that the copy is
  * current.
  *
- * THE PREFIX IS PER APP because all three apps are usually granted the SAME
- * folder, and every sweep deletes by name: one shared prefix would have each app
- * deleting the other two's backups every morning. Each app matches only its own.
+ * THE PREFIX IS THIS APP'S OWN because the folder is usually shared — with
+ * Momentum's Workout and Tasks apps, which write `momentum-workout-backup-…` and
+ * `momentum-tasks-backup-…` beside it — and every sweep deletes by name. Only
+ * this exact prefix is ever matched.
  *
  * The files earlier builds wrote — `workout-tracker-auto-…`, the manual
- * `workout-tracker-backup-…` exports, and 2.x's combined `momentum-backup-…` —
- * are left alone by all three. Those names belong to a mechanism that no longer
- * runs, and a cleanup that deletes a user's files on the strength of a naming
- * convention they may have been relying on is not one this app gets to make. The
- * combined one matters most: it is what Tasks and Expenses are filled from.
+ * `workout-tracker-backup-…` exports, and Momentum 2.x's combined
+ * `momentum-backup-…` — are left alone. Those names belong to a mechanism that
+ * no longer runs, and a cleanup that deletes a user's files on the strength of a
+ * naming convention they may have been relying on is not one this app gets to
+ * make. The combined one matters most: it is what this app is filled from.
  */
 
-import { APP_VARIANT, backupPrefix, type AppVariant } from './appVariant';
 import { dayKey, daysBetween } from './days';
 import { plural, t, type Language } from './i18n';
 
@@ -114,33 +113,38 @@ export function describeBackupAge(
 /* ------------------------------------------------------------------ */
 
 /**
+ * Every file this app writes is named this, then the day. Never change it: the
+ * sweep deletes by it, and the installed app's files are already under it.
+ */
+export const BACKUP_FILE_PREFIX = 'momentum-expenses-backup-';
+
+/**
  * The prefix 2.x wrote its combined backups under. Never written and never
  * deleted any more — see the header — but named, because it is the one old
  * name the user is told to import from.
  */
 export const LEGACY_BACKUP_FILE_PREFIX = 'momentum-backup-';
 
-/** `momentum-workout-backup-2026-10-15` — the LOCAL date, because that is the user's day. */
-export function backupFileBaseName(
-  now: Date = new Date(),
-  variant: AppVariant = APP_VARIANT,
-): string {
-  return `${backupPrefix(variant)}${dayKey(now)}`;
+/** `momentum-expenses-backup-2026-10-15` — the LOCAL date, because that is the user's day. */
+export function backupFileBaseName(now: Date = new Date()): string {
+  return `${BACKUP_FILE_PREFIX}${dayKey(now)}`;
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Whatever matches is DELETED by the sweep — see `isBackupFileName`. */
+const BACKUP_FILE_NAME = new RegExp(
+  `^${escapeRegExp(BACKUP_FILE_PREFIX)}\\d{4}-\\d{2}-\\d{2}( \\(\\d+\\))?\\.json$`,
+);
+
 /**
- * A file name `backupFileBaseName` produced FOR THIS APP, as SAF wrote it:
- * `.json` appended, and ` (1)` when the create landed beside a same-named file
- * (the overwrite fallback below). Exact, because whatever matches is DELETED —
- * so another app's prefix, or 2.x's `momentum-backup-`, never matches.
+ * A file name `backupFileBaseName` produced, as SAF wrote it: `.json` appended,
+ * and ` (1)` when the create landed beside a same-named file (the overwrite
+ * fallback below). Exact, because whatever matches is DELETED — so Momentum's
+ * other apps' prefixes, or 2.x's `momentum-backup-`, never match.
  */
-export function isBackupFileName(name: string, variant: AppVariant = APP_VARIANT): boolean {
-  const pattern = new RegExp(
-    `^${escapeRegExp(backupPrefix(variant))}\\d{4}-\\d{2}-\\d{2}( \\(\\d+\\))?\\.json$`,
-  );
-  return pattern.test(name.trim());
+export function isBackupFileName(name: string): boolean {
+  return BACKUP_FILE_NAME.test(name.trim());
 }
 
 /**
@@ -194,29 +198,28 @@ export type BackupWritePlan =
  * other remembered file is the one this write replaces.
  *
  * A remembered file whose name is NOT this app's is neither overwritten nor
- * replaced: it is forgotten. That is the Workout app's first write after 3.0.0,
- * which updates the 2.x install in place and so inherits the record of 2.x's
- * combined `momentum-backup-<day>.json` — the file Tasks and Expenses import
- * from. Overwriting it would put a Workout-only backup under the combined name;
- * replacing it would delete it. A URI with no readable name (a provider that
+ * replaced: it is forgotten. A settings restore can carry another phone's or
+ * another app's record — Momentum's combined `momentum-backup-<day>.json`, the
+ * file this app is filled from — and overwriting it would put an Expenses-only
+ * backup under the combined name; replacing it would delete it. A URI with no
+ * readable name (a provider that
  * does not end its URIs in the file name) is trusted as before, because the
  * record was written by this app and the alternative is a new file every write.
  */
 export function planBackupWrite(
   current: BackupFileRecord | undefined,
   today: string,
-  variant: AppVariant = APP_VARIANT,
 ): BackupWritePlan {
-  if (current && !rememberedIsOwn(current.uri, variant)) return { kind: 'create' };
+  if (current && !rememberedIsOwn(current.uri)) return { kind: 'create' };
   if (current && current.day === today) return { kind: 'overwrite', uri: current.uri };
   return current ? { kind: 'create', replaces: current.uri } : { kind: 'create' };
 }
 
 /** Is a remembered URI this app's file? Unreadable names count as yes — see above. */
-function rememberedIsOwn(uri: string, variant: AppVariant): boolean {
+function rememberedIsOwn(uri: string): boolean {
   const name = uriFileName(uri);
   if (!name.toLowerCase().endsWith('.json')) return true;
-  return isBackupFileName(name, variant);
+  return isBackupFileName(name);
 }
 
 /**
@@ -225,7 +228,7 @@ function rememberedIsOwn(uri: string, variant: AppVariant): boolean {
  * even for copies the stored URI never saw (a crash between create and delete, a
  * settings restore, the overwrite fallback's ` (1)`).
  *
- * Only this app's names. The other two apps' backups, 2.x's combined
+ * Only this app's names. Momentum's other apps' backups, 2.x's combined
  * `momentum-backup-*`, `workout-tracker-auto-*` and `workout-tracker-backup-*`
  * are not touched. `replaces` comes from `planBackupWrite`, which has already
  * refused to name a file that is not this app's.
@@ -234,12 +237,11 @@ export function backupFilesToRetire(
   files: readonly { uri: string; name: string }[],
   justWritten: string,
   replaces?: string,
-  variant: AppVariant = APP_VARIANT,
 ): string[] {
   const out = new Set<string>();
   if (replaces && replaces !== justWritten) out.add(replaces);
   for (const file of files) {
-    if (file.uri !== justWritten && isBackupFileName(file.name, variant)) out.add(file.uri);
+    if (file.uri !== justWritten && isBackupFileName(file.name)) out.add(file.uri);
   }
   return [...out];
 }
@@ -306,14 +308,12 @@ export function padToCover(text: string, previousBytes: number): string {
  *   access          Android says the grant is gone → the picker, again
  *   off             automatic and switched off     → nothing (a manual run ignores it)
  *   not-ready       a store is still loading       → try again in a moment
- *   unreadable-log  the history could not be read  → NOT a backup: restart the app
  *   write           anything else on the way out   → say what it was
  *
  * `Back up now` used to open the picker on ANY failure, so a launch that had not
  * finished loading asked the user for a folder the app already had.
  */
-export type BackupFailure =
-  'no-folder' | 'access' | 'off' | 'not-ready' | 'unreadable-log' | 'write';
+export type BackupFailure = 'no-folder' | 'access' | 'off' | 'not-ready' | 'write';
 
 /** Only these two are fixed by picking a folder; nothing else is. */
 export function failureNeedsFolder(reason: BackupFailure): boolean {
@@ -322,12 +322,11 @@ export function failureNeedsFolder(reason: BackupFailure): boolean {
 
 /**
  * A thrown error, as a reason. By `name` rather than `instanceof` so this file
- * stays free of the modules that define them (`FolderAccessError` in
- * `lib/backupFile.ts`, `UnreadableLogError` in `state/dataTransfer.ts`).
+ * stays free of the module that defines it (`FolderAccessError` in
+ * `lib/backupFile.ts`).
  */
 export function classifyBackupError(error: unknown): BackupFailure {
   const name = error instanceof Error ? error.name : '';
   if (name === 'FolderAccessError') return 'access';
-  if (name === 'UnreadableLogError') return 'unreadable-log';
   return 'write';
 }

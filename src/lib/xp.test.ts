@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { logFacts, type LogFacts, type LogsInput } from './achievements';
-import type { CompletedWorkout } from './completedWorkout';
+import { logFacts, type LogsInput } from './achievements';
 import { shiftDay } from './days';
 import { translatedKeys } from './i18n';
+import type { Amount } from './money';
 import {
   describeNextLevel,
   levelOf,
@@ -12,7 +12,6 @@ import {
   totalXp,
   xpBreakdown,
   XP_WEIGHTS,
-  xpWeightsFor,
 } from './xp';
 
 /**
@@ -21,22 +20,23 @@ import {
  */
 
 const TODAY = '2026-10-09';
-const EMPTY: LogsInput = { today: TODAY, workouts: [], tasks: [], log: {}, amounts: [] };
+const EMPTY: LogsInput = { today: TODAY, amounts: [] };
 
-const workout = (day: string, setCount: number): CompletedWorkout => ({
-  id: `w${day}`,
-  title: 'Push',
-  startedAt: `${day}T10:00:00.000Z`,
-  endedAt: `${day}T11:00:00.000Z`,
-  durationMinutes: 60,
-  setCount,
-  totalVolumeKg: 1000,
-  volumeIsPartial: false,
-  exercises: [],
-  sets: [],
-});
-
-const facts = (over: Partial<LogFacts>): LogFacts => ({ ...logFacts(EMPTY), ...over });
+let seq = 0;
+const amount = (day: string, over: Partial<Amount> = {}): Amount => {
+  seq += 1;
+  return {
+    id: `a${seq}`,
+    categoryId: 'food',
+    accountId: 'cash',
+    direction: 'expense',
+    value: 1000,
+    when: { kind: 'day', date: day },
+    note: '',
+    createdAt: `${day}T10:00:00.000Z`,
+    ...over,
+  };
+};
 
 describe('the weights table', () => {
   it('is all positive, and every label is in Russian too', () => {
@@ -48,68 +48,37 @@ describe('the weights table', () => {
   });
 });
 
-describe('XP from the logs', () => {
+describe('XP from the log', () => {
   it('is 0 on an empty phone', () => {
     expect(totalXp(logFacts(EMPTY))).toBe(0);
   });
 
-  it('a workout is its finish plus its working sets', () => {
-    const xp = totalXp(logFacts({ ...EMPTY, workouts: [workout('2026-10-01', 20)] }));
-    expect(xp).toBe(40 + 20 * 2);
+  it('a recorded amount is +3, and a transfer half is not a record', () => {
+    const amounts = [
+      amount('2026-10-01'),
+      amount('2026-10-01', { categoryId: 'transfer_out', transferId: 't1' }),
+    ];
+    expect(totalXp(logFacts({ ...EMPTY, amounts }))).toBe(3);
+    expect(xpBreakdown(logFacts({ ...EMPTY, amounts }))).toEqual([
+      { source: 'amounts', label: 'Record an amount', each: 3, count: 1, xp: 3 },
+    ]);
   });
 
-  it('adds every source by the table', () => {
-    const one = [{ day: '2026-10-01', value: 1 }];
-    const f = facts({
-      sets: [{ day: '2026-10-01', value: 10 }],
-      workouts: one,
-      tasksDone: [...one, ...one],
-      perfectDays: one,
-      amounts: one,
-      records: one,
-    });
-    expect(totalXp(f)).toBe(10 * 2 + 40 + 2 * 5 + 25 + 3 + 60);
-    expect(xpBreakdown(f).map((line) => line.xp)).toEqual([20, 40, 10, 25, 3, 60]);
-  });
-
-  it('is deterministic: the same logs, the same XP, whatever the order', () => {
-    const list = Array.from({ length: 30 }, (_, i) => workout(shiftDay('2026-09-01', i), 12 + i));
-    const a = totalXp(logFacts({ ...EMPTY, workouts: list }));
-    const b = totalXp(logFacts({ ...EMPTY, workouts: [...list].reverse() }));
+  it('is deterministic: the same log, the same XP, whatever the order', () => {
+    const list = Array.from({ length: 30 }, (_, i) => amount(shiftDay('2026-09-01', i)));
+    const a = totalXp(logFacts({ ...EMPTY, amounts: list }));
+    const b = totalXp(logFacts({ ...EMPTY, amounts: [...list].reverse() }));
     expect(a).toBe(b);
-    expect(totalXp(logFacts({ ...EMPTY, workouts: list }))).toBe(a);
-  });
-
-  it('is never negative, even from junk', () => {
-    const f = facts({
-      sets: [
-        { day: '2026-10-01', value: -50 },
-        { day: '2026-10-02', value: NaN },
-      ],
-    });
-    expect(totalXp(f)).toBe(0);
-    const w = { ...workout('2026-10-01', -5), totalVolumeKg: -100 };
-    expect(totalXp(logFacts({ ...EMPTY, workouts: [w] }))).toBe(40);
-  });
-
-  it('a day excused on purpose earns nothing', () => {
-    const task = {
-      id: 'r',
-      name: 'r',
-      schedule: { kind: 'daily' as const },
-      auto: null,
-      startedOn: '2026-10-01',
-      reminder: null,
-      archivedAt: null,
-      order: 0,
-    };
-    const log = { r: { '2026-10-02': { mark: 'missed' as const, note: '' } } };
-    expect(totalXp(logFacts({ ...EMPTY, tasks: [task], log }))).toBe(0);
+    expect(a).toBe(90);
   });
 
   it('does not go down with time: a later today changes nothing', () => {
-    const input = { ...EMPTY, workouts: [workout('2026-10-01', 10)] };
+    const input = { ...EMPTY, amounts: [amount('2026-10-01')] };
     expect(totalXp(logFacts({ ...input, today: '2027-06-01' }))).toBe(totalXp(logFacts(input)));
+  });
+
+  it('an amount dated after today counts for nothing yet', () => {
+    expect(totalXp(logFacts({ ...EMPTY, amounts: [amount('2026-10-20')] }))).toBe(0);
   });
 });
 
@@ -146,65 +115,5 @@ describe('the level curve', () => {
   it('says what it is counting toward', () => {
     expect(describeNextLevel(levelProgress(1920), 'en')).toBe('of 2,100 XP to level 7');
     expect(describeNextLevel(levelProgress(1920), 'ru')).toContain('7');
-  });
-});
-
-describe('one log per app (3.0.0)', () => {
-  const one = [{ day: '2026-10-01', value: 1 }];
-  const all = () =>
-    facts({
-      sets: [{ day: '2026-10-01', value: 10 }],
-      workouts: one,
-      tasksDone: [...one, ...one],
-      perfectDays: one,
-      amounts: one,
-      records: one,
-    });
-
-  it('each app levels on its own log, and lists only its own rows', () => {
-    expect(xpBreakdown(all(), 'workout').map((line) => line.source)).toEqual([
-      'sets',
-      'workouts',
-      'records',
-    ]);
-    expect(totalXp(all(), 'workout')).toBe(10 * 2 + 40 + 60);
-    expect(xpBreakdown(all(), 'tasks').map((line) => line.source)).toEqual([
-      'tasksDone',
-      'perfectDays',
-    ]);
-    expect(totalXp(all(), 'tasks')).toBe(2 * 5 + 25);
-    expect(xpBreakdown(all(), 'expenses').map((line) => line.source)).toEqual(['amounts']);
-    expect(totalXp(all(), 'expenses')).toBe(3);
-  });
-
-  it('the three apps split the table between them, every row once', () => {
-    const rows = (['workout', 'tasks', 'expenses'] as const).flatMap((v) =>
-      xpWeightsFor(v).map((row) => row.source),
-    );
-    expect([...rows].sort()).toEqual(XP_WEIGHTS.map((row) => row.source).sort());
-    expect(xpWeightsFor()).toBe(XP_WEIGHTS);
-  });
-
-  it('the Workout app holding 2.x tasks and money is not levelled by them', () => {
-    const input: LogsInput = {
-      ...EMPTY,
-      workouts: [workout('2026-10-01', 20)],
-      tasks: [
-        {
-          id: 't',
-          name: 't',
-          schedule: { kind: 'daily' },
-          auto: null,
-          startedOn: '2026-10-01',
-          reminder: null,
-          archivedAt: null,
-          order: 0,
-        },
-      ],
-      log: { t: { '2026-10-01': { mark: 'done', note: '' } } },
-    };
-    const scoped = logFacts({ ...input, variant: 'workout' });
-    expect(scoped.tasksDone).toEqual([]);
-    expect(totalXp(scoped, 'workout')).toBe(40 + 20 * 2);
   });
 });

@@ -2,7 +2,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { seedCategories, useMoney } from './moneyStore';
-import { seedTasks, useTasks } from './tasksStore';
 
 /**
  * REHYDRATION, run for real against the storage stub — the two ways a launch
@@ -11,7 +10,7 @@ import { seedTasks, useTasks } from './tasksStore';
  * Both were comments that said the right thing about a library that does not
  * behave that way. zustand's `persist` calls `merge` on a FIRST launch too, with
  * `undefined`, so "nothing stored, the seeds stand" was false and a fresh
- * install opened on no categories and no tasks. And a version bump without a
+ * install opened on no categories. And a version bump without a
  * `migrate` does not reach `merge` with the old blob at all: the money log a
  * v1 phone had on disk was replaced by an empty one on the next write.
  */
@@ -25,7 +24,6 @@ beforeEach(async () => {
     recurring: undefined,
     goals: undefined,
   });
-  useTasks.setState({ tasks: seedTasks('2026-01-01'), log: {} });
   // AFTER the resets: a `setState` on a persisted store writes it straight back
   // to storage, and "nothing stored" is the case under test.
   await AsyncStorage.clear();
@@ -35,11 +33,6 @@ describe('a first launch', () => {
   it('keeps the seed categories when nothing is stored', async () => {
     await useMoney.persist.rehydrate();
     expect(useMoney.getState().categories).toHaveLength(seedCategories.length);
-  });
-
-  it('keeps the seed tasks when nothing is stored', async () => {
-    await useTasks.persist.rehydrate();
-    expect(useTasks.getState().tasks.length).toBeGreaterThan(0);
   });
 });
 
@@ -219,20 +212,19 @@ describe('the money plans (Wave 2) on a cold start', () => {
 });
 
 describe('settings written by 2.2.0', () => {
-  it('cold-start with every assistant card showing, and nothing else lost', async () => {
+  it('cold-start with the assistant card showing, and nothing else lost', async () => {
     const { useSettings, DEFAULT_SETTINGS } = await import('./settingsStore');
     useSettings.getState().importSettings(DEFAULT_SETTINGS);
     await AsyncStorage.setItem(
       'settings',
-      JSON.stringify({ version: 1, state: { restSecondsBetweenSets: 95, language: 'en' } }),
+      JSON.stringify({ version: 1, state: { currencyCode: 'USD', language: 'en' } }),
     );
 
     await useSettings.persist.rehydrate();
 
-    expect(useSettings.getState().restSecondsBetweenSets).toBe(95);
+    expect(useSettings.getState().currencyCode).toBe('USD');
     expect(useSettings.getState().language).toBe('en');
     expect(useSettings.getState().aiCardsDismissed).toBeUndefined();
-    expect(useSettings.getState().weeklyReviewDismissed).toBeUndefined();
   });
 
   it('read a closed card back after a restart', async () => {
@@ -240,72 +232,12 @@ describe('settings written by 2.2.0', () => {
     useSettings.getState().importSettings(DEFAULT_SETTINGS);
     await AsyncStorage.setItem(
       'settings',
-      JSON.stringify({ version: 1, state: { aiCardsDismissed: ['Workout'] } }),
+      JSON.stringify({ version: 1, state: { aiCardsDismissed: ['Workout', 'Expenses'] } }),
     );
 
     await useSettings.persist.rehydrate();
 
-    expect(useSettings.getState().aiCardsDismissed).toEqual(['Workout']);
-  });
-
-  it('read a closed weekly review back after a restart', async () => {
-    const { useSettings, DEFAULT_SETTINGS } = await import('./settingsStore');
-    useSettings.getState().importSettings(DEFAULT_SETTINGS);
-    await AsyncStorage.setItem(
-      'settings',
-      JSON.stringify({ version: 1, state: { weeklyReviewDismissed: '2026-10-05' } }),
-    );
-
-    await useSettings.persist.rehydrate();
-
-    expect(useSettings.getState().weeklyReviewDismissed).toBe('2026-10-05');
-  });
-  it('cold-start with no body measurements, and read them back when there are some', async () => {
-    const { useSettings, DEFAULT_SETTINGS } = await import('./settingsStore');
-    useSettings.getState().importSettings(DEFAULT_SETTINGS);
-    await AsyncStorage.setItem(
-      'settings',
-      JSON.stringify({ version: 1, state: { bodyweightKg: 81, restSecondsBetweenSets: 95 } }),
-    );
-    await useSettings.persist.rehydrate();
-    expect(useSettings.getState().bodyMeasurements).toBeUndefined();
-    expect(useSettings.getState().bodyweightKg).toBe(81);
-    expect(useSettings.getState().restSecondsBetweenSets).toBe(95);
-
-    await AsyncStorage.setItem(
-      'settings',
-      JSON.stringify({
-        version: 1,
-        state: { bodyMeasurements: { waist: [{ day: '2026-10-05', cm: 82.5 }] } },
-      }),
-    );
-    await useSettings.persist.rehydrate();
-    expect(useSettings.getState().bodyMeasurements).toEqual({
-      waist: [{ day: '2026-10-05', cm: 82.5 }],
-    });
-  });
-  it('cold-start with no weekly goal, and read one back when there is one (W8)', async () => {
-    const { useSettings, DEFAULT_SETTINGS } = await import('./settingsStore');
-    useSettings.getState().importSettings(DEFAULT_SETTINGS);
-    await AsyncStorage.setItem(
-      'settings',
-      JSON.stringify({ version: 1, state: { restSecondsBetweenSets: 95 } }),
-    );
-    await useSettings.persist.rehydrate();
-    expect(useSettings.getState().weeklyWorkoutGoal).toBeUndefined();
-    expect(useSettings.getState().excusedWeeks).toBeUndefined();
-    expect(useSettings.getState().restSecondsBetweenSets).toBe(95);
-
-    await AsyncStorage.setItem(
-      'settings',
-      JSON.stringify({
-        version: 1,
-        state: { weeklyWorkoutGoal: 5, excusedWeeks: ['2026-12-28'] },
-      }),
-    );
-    await useSettings.persist.rehydrate();
-    expect(useSettings.getState().weeklyWorkoutGoal).toBe(5);
-    expect(useSettings.getState().excusedWeeks).toEqual(['2026-12-28']);
+    expect(useSettings.getState().aiCardsDismissed).toEqual(['Expenses']);
   });
 });
 
@@ -315,11 +247,11 @@ describe('the engagement switch on a cold start (Wave 3)', () => {
     useSettings.getState().importSettings(DEFAULT_SETTINGS);
     await AsyncStorage.setItem(
       'settings',
-      JSON.stringify({ version: 1, state: { restSecondsBetweenSets: 95 } }),
+      JSON.stringify({ version: 1, state: { currencyCode: 'USD' } }),
     );
     await useSettings.persist.rehydrate();
     expect(useSettings.getState().engagement).toBeUndefined();
-    expect(useSettings.getState().restSecondsBetweenSets).toBe(95);
+    expect(useSettings.getState().currencyCode).toBe('USD');
 
     await AsyncStorage.setItem(
       'settings',
@@ -327,41 +259,5 @@ describe('the engagement switch on a cold start (Wave 3)', () => {
     );
     await useSettings.persist.rehydrate();
     expect(useSettings.getState().engagement).toBe(true);
-  });
-
-  it('the milestone stamp: absent on a 2.2.0 blob, read back when there is one', async () => {
-    const { useSettings, DEFAULT_SETTINGS } = await import('./settingsStore');
-    useSettings.getState().importSettings(DEFAULT_SETTINGS);
-    await AsyncStorage.setItem('settings', JSON.stringify({ version: 1, state: {} }));
-    await useSettings.persist.rehydrate();
-    expect(useSettings.getState().milestoneShown).toBeUndefined();
-    await AsyncStorage.setItem(
-      'settings',
-      JSON.stringify({ version: 1, state: { milestoneShown: 100 } }),
-    );
-    await useSettings.persist.rehydrate();
-    expect(useSettings.getState().milestoneShown).toBe(100);
-  });
-});
-
-describe('a task log with missed-on-purpose days, from before the tap toggled', () => {
-  it('cold-starts with every mark where it was', async () => {
-    const log = {
-      t1: {
-        '2026-09-10': { mark: 'missed', note: '' },
-        '2026-09-11': { mark: 'done', note: '' },
-      },
-    };
-    await AsyncStorage.setItem(
-      'tasks',
-      JSON.stringify({
-        version: 2,
-        state: { tasks: [{ id: 't1', name: 'Read', startedOn: '2026-09-01' }], log },
-      }),
-    );
-
-    await useTasks.persist.rehydrate();
-
-    expect(useTasks.getState().log).toEqual(log);
   });
 });

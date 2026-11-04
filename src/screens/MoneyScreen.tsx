@@ -730,7 +730,7 @@ export function MoneyScreen({
           />
         ) : null}
 
-        <AiEntryCard section="Expenses" ready={aiReady} onOpen={onOpenAi} />
+        <AiEntryCard ready={aiReady} onOpen={onOpenAi} />
 
         <View className="mx-lg mt-lg flex-row items-center justify-center">
           <NudgeChevron

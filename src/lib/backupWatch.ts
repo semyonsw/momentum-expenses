@@ -15,16 +15,9 @@
  * Reference equality is exact here for the reason `state/persistStorage.ts` gives:
  * every store replaces what it edits rather than mutating it.
  *
- * The workout in progress is not watched at all: it is not in a backup (see
- * `state/dataTransfer.ts`), and finishing it lands in the history store, which is.
- *
- * Nor is a store this app's file never carries (`watchedStores`): the Tasks app
- * has a library store in it, seeded and untouched, and a change there would be a
- * write of a file that does not contain it.
+ * What is not in the file is not watched: the assistant's connection state,
+ * the model, and the `pending` flag around a question.
  */
-
-import type { AppVariant } from './appVariant';
-import { backupSlices, type PayloadSlice } from './backup';
 
 /**
  * The fields each store contributes to a backup, mirroring `currentSnapshot`.
@@ -35,9 +28,6 @@ import { backupSlices, type PayloadSlice } from './backup';
  * it writes and when it last did — which `applyBackup` keeps per-phone anyway.
  */
 export const BACKED_UP_FIELDS = {
-  library: ['exercises', 'routines', 'sequence'],
-  workoutHistory: ['workouts', 'numbering'],
-  tasks: ['tasks', 'log'],
   money: [
     'accounts',
     'categories',
@@ -48,33 +38,13 @@ export const BACKED_UP_FIELDS = {
     'recurring',
     'goals',
   ],
-  debriefs: ['debriefs'],
-  ai: ['chats', 'archive', 'proposals'],
+  ai: ['chat', 'archive'],
 } as const;
 
 export type WatchedStore = 'settings' | keyof typeof BACKED_UP_FIELDS;
 
-const STORES_OF: Record<PayloadSlice, readonly WatchedStore[]> = {
-  workout: ['library', 'workoutHistory', 'debriefs'],
-  tasks: ['tasks'],
-  money: ['money'],
-};
-
-/**
- * The stores whose changes can change this app's file: the settings and the
- * assistant always, plus each slice the file can carry. Workout's legacy tasks
- * and money are watched too — asked as if held — because they are in its file
- * while they are held, and nothing on screen edits them any more, so watching
- * costs nothing.
- */
-export function watchedStores(variant: AppVariant): readonly WatchedStore[] {
-  const out: WatchedStore[] = ['settings'];
-  for (const slice of backupSlices(variant, { tasks: true, money: true })) {
-    out.push(...STORES_OF[slice]);
-  }
-  out.push('ai');
-  return out;
-}
+/** The stores whose changes can change the file. */
+export const WATCHED_STORES: readonly WatchedStore[] = ['settings', 'money', 'ai'];
 
 /** Settings fields that describe the backup itself, not the user's data. */
 export const SETTINGS_NOT_BACKED_UP: readonly string[] = [

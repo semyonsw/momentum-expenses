@@ -1,74 +1,40 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ARCHIVE_CAP, CHAT_CAP, sanitizeAi, useAi, type AiMessage } from './aiStore';
-import type { ReviewProposal } from '../lib/ai/aiProposal';
+import {
+  ARCHIVE_CAP,
+  CHAT_CAP,
+  chatsForBackup,
+  sanitizeAi,
+  useAi,
+  type AiMessage,
+} from './aiStore';
 
 /**
- * The assistant's store. What matters is what survives: the cap, a proposal
- * living exactly as long as a message points at it, and a blob from disk that
- * rehydrates to something the chat can render whatever state it was left in.
+ * The assistant's store. What matters is what survives: the cap, the archive,
+ * a blob from disk — the 3.0.0 build's, still keyed by Momentum's three
+ * sections — that rehydrates to this app's chat and nothing else, and a card
+ * whose status follows it wherever the chat goes.
  */
 
 const user = (id: string, text = id): AiMessage => ({ id, role: 'user', text, at: '2026-09-27' });
-
-const proposal: ReviewProposal = {
-  kind: 'new',
-  name: 'Legs',
-  why: 'Because.',
-  rows: [
-    {
-      key: 'k1',
-      exerciseId: 'ex_squat',
-      name: 'Squat',
-      sets: 4,
-      reps: 6,
-      weightKg: 80,
-      was: null,
-      removed: false,
-      repsLocked: false,
-      weightLocked: false,
-      baseWeightKg: null,
-    },
-  ],
-};
 
 beforeEach(() => {
   useAi.setState(sanitizeAi({}));
 });
 
-describe('the chats', () => {
-  it('are one per section and capped', () => {
-    for (let i = 0; i < CHAT_CAP + 5; i += 1)
-      useAi.getState().appendMessage('Tasks', user(`m${i}`));
-    const chat = useAi.getState().chats.Tasks;
+describe('the chat', () => {
+  it('is capped', () => {
+    for (let i = 0; i < CHAT_CAP + 5; i += 1) useAi.getState().appendMessage(user(`m${i}`));
+    const chat = useAi.getState().chat;
     expect(chat).toHaveLength(CHAT_CAP);
     expect(chat[0].id).toBe('m5');
-    expect(useAi.getState().chats.Workout).toEqual([]);
   });
 
-  it('drop a proposal once no message points at it', () => {
-    useAi.getState().putProposal('p1', proposal);
-    useAi.getState().appendMessage('Workout', {
-      id: 'a1',
-      role: 'model',
-      blocks: [{ type: 'proposal', proposalId: 'p1' }],
-      raw: '{}',
-      at: '2026-09-27',
-    });
-    expect(useAi.getState().proposals.p1).toBeDefined();
-    useAi.getState().clearChat('Workout');
-    expect(useAi.getState().proposals.p1).toBeUndefined();
-  });
-});
-
-describe('proposals', () => {
-  it('are editable while pending and frozen once decided', () => {
-    useAi.getState().putProposal('p1', proposal);
-    useAi.getState().updateProposal('p1', { ...proposal, name: 'Legs + Core' });
-    expect(useAi.getState().proposals.p1.proposal.name).toBe('Legs + Core');
-    useAi.getState().setProposalStatus('p1', 'accepted');
-    useAi.getState().updateProposal('p1', { ...proposal, name: 'Changed later' });
-    expect(useAi.getState().proposals.p1.proposal.name).toBe('Legs + Core');
+  it('removes one message by id', () => {
+    useAi.getState().appendMessage(user('a'));
+    useAi.getState().appendMessage(user('b'));
+    useAi.getState().removeMessage('a');
+    expect(useAi.getState().chat.map((m) => m.id)).toEqual(['b']);
   });
 });
 
@@ -96,7 +62,7 @@ describe('rehydration', () => {
     const clean = sanitizeAi({
       model: '  ',
       chats: {
-        Workout: [
+        Expenses: [
           user('ok'),
           { id: 'bad' },
           { role: 'user', text: 'no id' },
@@ -111,102 +77,95 @@ describe('rehydration', () => {
             ],
           },
         ],
-        Tasks: 'not a list',
       },
-      proposals: { junk: { proposal: { kind: 'new', rows: [] } } },
-      unseenRoutineIds: ['r1', 7],
     });
     expect(clean.model).toBe('gemini-3.8-flash');
-    expect(clean.chats.Workout.map((m) => m.id)).toEqual(['ok', 'ans']);
-    const answer = clean.chats.Workout[1];
+    expect(clean.chat.map((m) => m.id)).toEqual(['ok', 'ans']);
+    const answer = clean.chat[1];
     expect(answer.role === 'model' && answer.blocks).toEqual([{ type: 'text', text: 'kept' }]);
-    expect(clean.chats.Tasks).toEqual([]);
-    expect(clean.proposals).toEqual({});
-    expect(clean.unseenRoutineIds).toEqual(['r1']);
+    expect(sanitizeAi({ chats: { Expenses: 'not a list' } }).chat).toEqual([]);
+  });
+
+  it('reads the 3.0.0 blob: the Expenses chat and history, nothing of the other sections', () => {
+    const clean = sanitizeAi({
+      provider: 'google',
+      model: 'gemini-3.8-flash',
+      status: 'ready',
+      chats: { Workout: [user('w')], Tasks: [user('t')], Expenses: [user('e')] },
+      archive: {
+        Workout: [{ id: 'cw', title: 'W', messages: [user('w0')] }],
+        Expenses: [{ id: 'ce', title: 'E', messages: [user('e0')] }],
+      },
+      proposals: { p1: { proposal: { kind: 'new', rows: [] }, status: 'pending' } },
+      pending: { Workout: false, Tasks: false, Expenses: false },
+    });
+    expect(clean.status).toBe('ready');
+    expect(clean.chat.map((m) => m.id)).toEqual(['e']);
+    expect(clean.archive.map((c) => c.id)).toEqual(['ce']);
+  });
+
+  it('is stored under the key the installed app has always used, in the same shape', () => {
+    expect(useAi.persist.getOptions().name).toBe('ai');
+    expect(useAi.persist.getOptions().version).toBe(1);
+    useAi.getState().appendMessage(user('e'));
+    const partialize = useAi.persist.getOptions().partialize as (s: object) => object;
+    const written = partialize(useAi.getState()) as Record<string, unknown>;
+    expect(written).toMatchObject({
+      chats: { Expenses: [user('e')] },
+      archive: { Expenses: [] },
+      proposals: {},
+    });
+    expect(written).not.toHaveProperty('pending');
+    expect(sanitizeAi(written).chat).toEqual([user('e')]);
   });
 });
 
 describe('the history of past chats', () => {
-  const model = (id: string, proposalId: string): AiMessage => ({
-    id,
-    role: 'model',
-    blocks: [{ type: 'proposal', proposalId }],
-    raw: '{}',
-    at: '2026-09-27',
-  });
-
-  it('files the chat on New chat instead of deleting it, proposal and all', () => {
-    const store = useAi.getState();
-    store.appendMessage('Workout', user('q1', 'Suggest a routine'));
-    store.putProposal('p1', proposal);
-    store.appendMessage('Workout', model('a1', 'p1'));
-    useAi.getState().clearChat('Workout');
-    const { chats, archive, proposals } = useAi.getState();
-    expect(chats.Workout).toEqual([]);
-    expect(archive.Workout).toHaveLength(1);
-    expect(archive.Workout[0].title).toBe('Suggest a routine');
-    expect(proposals.p1).toBeDefined();
+  it('files the chat on New chat instead of deleting it', () => {
+    useAi.getState().appendMessage(user('q1', 'Where did August go?'));
+    useAi.getState().clearChat();
+    const { chat, archive } = useAi.getState();
+    expect(chat).toEqual([]);
+    expect(archive).toHaveLength(1);
+    expect(archive[0].title).toBe('Where did August go?');
   });
 
   it('files nothing for a chat nobody asked anything in', () => {
-    useAi.getState().clearChat('Tasks');
-    expect(useAi.getState().archive.Tasks).toEqual([]);
+    useAi.getState().clearChat();
+    expect(useAi.getState().archive).toEqual([]);
   });
 
   it('reopens a past chat, and files the open one in its place', () => {
-    const store = useAi.getState();
-    store.appendMessage('Tasks', user('old', 'Old question'));
-    useAi.getState().clearChat('Tasks');
-    const oldId = useAi.getState().archive.Tasks[0].id;
-    useAi.getState().appendMessage('Tasks', user('new', 'New question'));
-    useAi.getState().openArchived('Tasks', oldId);
-    const { chats, archive } = useAi.getState();
-    expect(chats.Tasks.map((m) => m.id)).toEqual(['old']);
-    expect(archive.Tasks.map((c) => c.title)).toEqual(['New question']);
+    useAi.getState().appendMessage(user('old', 'Old question'));
+    useAi.getState().clearChat();
+    const oldId = useAi.getState().archive[0].id;
+    useAi.getState().appendMessage(user('new', 'New question'));
+    useAi.getState().openArchived(oldId);
+    const { chat, archive } = useAi.getState();
+    expect(chat.map((m) => m.id)).toEqual(['old']);
+    expect(archive.map((c) => c.title)).toEqual(['New question']);
   });
 
-  it('deletes one, and with it any proposal only it pointed at', () => {
-    const store = useAi.getState();
-    store.appendMessage('Workout', user('q', 'Q'));
-    store.putProposal('p2', proposal);
-    store.appendMessage('Workout', model('a', 'p2'));
-    useAi.getState().clearChat('Workout');
-    const id = useAi.getState().archive.Workout[0].id;
-    useAi.getState().deleteArchived('Workout', id);
-    expect(useAi.getState().archive.Workout).toEqual([]);
-    expect(useAi.getState().proposals.p2).toBeUndefined();
-  });
-
-  it('puts a deleted past chat back exactly on Undo — messages, order, suggestions (U14)', () => {
-    // Three past chats, newest first: C, B (with a suggestion), A.
-    const store = useAi.getState();
-    store.appendMessage('Workout', user('qa', 'A'));
-    useAi.getState().clearChat('Workout');
-    useAi.getState().appendMessage('Workout', user('qb', 'B'));
-    useAi.getState().putProposal('pb', proposal);
-    useAi.getState().setProposalStatus('pb', 'accepted');
-    useAi.getState().appendMessage('Workout', model('ab', 'pb'));
-    useAi.getState().clearChat('Workout');
-    useAi.getState().appendMessage('Workout', user('qc', 'C'));
-    useAi.getState().clearChat('Workout');
-    useAi.getState().appendMessage('Workout', user('open', 'Still open'));
+  it('puts a deleted past chat back exactly on Undo — messages and order (U14)', () => {
+    // Three past chats, newest first: C, B, A.
+    for (const name of ['A', 'B', 'C']) {
+      useAi.getState().appendMessage(user(`q${name}`, name));
+      useAi.getState().clearChat();
+    }
+    useAi.getState().appendMessage(user('open', 'Still open'));
     const before = useAi.getState();
-    const middle = before.archive.Workout[1];
+    const middle = before.archive[1];
     expect(middle.title).toBe('B');
 
-    const deleted = useAi.getState().deleteArchived('Workout', middle.id);
+    const deleted = useAi.getState().deleteArchived(middle.id);
     expect(deleted).not.toBeNull();
-    expect(useAi.getState().archive.Workout.map((c) => c.title)).toEqual(['C', 'A']);
-    expect(useAi.getState().proposals.pb).toBeUndefined();
+    expect(useAi.getState().archive.map((c) => c.title)).toEqual(['C', 'A']);
 
     useAi.getState().restoreArchived(deleted!);
     const after = useAi.getState();
     expect(after.archive).toEqual(before.archive);
-    expect(after.archive.Workout[1]).toEqual(middle);
-    expect(after.proposals).toEqual(before.proposals);
-    expect(after.proposals.pb.status).toBe('accepted');
     // Still a PAST chat: the open one is untouched.
-    expect(after.chats).toEqual(before.chats);
+    expect(after.chat).toEqual(before.chat);
 
     // A second Undo changes nothing.
     useAi.getState().restoreArchived(deleted!);
@@ -214,38 +173,41 @@ describe('the history of past chats', () => {
   });
 
   it('returns null for a past chat that is not there', () => {
-    expect(useAi.getState().deleteArchived('Tasks', 'nope')).toBeNull();
+    expect(useAi.getState().deleteArchived('nope')).toBeNull();
   });
 
   it('survives a relaunch, and caps how many it keeps', () => {
     for (let i = 0; i < ARCHIVE_CAP + 3; i += 1) {
-      useAi.getState().appendMessage('Expenses', user(`q${i}`, `Q${i}`));
-      useAi.getState().clearChat('Expenses');
+      useAi.getState().appendMessage(user(`q${i}`, `Q${i}`));
+      useAi.getState().clearChat();
     }
-    const blob = JSON.parse(JSON.stringify(useAi.getState()));
-    const back = sanitizeAi(blob);
-    expect(back.archive.Expenses).toHaveLength(ARCHIVE_CAP);
-    expect(back.archive.Expenses[0].title).toBe(`Q${ARCHIVE_CAP + 2}`);
-    expect(sanitizeAi({ archive: 'junk' }).archive).toEqual({
-      Workout: [],
-      Tasks: [],
-      Expenses: [],
-    });
+    const back = sanitizeAi(JSON.parse(JSON.stringify(chatsForBackup(useAi.getState()))));
+    expect(back.archive).toHaveLength(ARCHIVE_CAP);
+    expect(back.archive[0].title).toBe(`Q${ARCHIVE_CAP + 2}`);
+    expect(sanitizeAi({ archive: 'junk' }).archive).toEqual([]);
   });
 });
 
-describe('a settings-changes card', () => {
+describe('a changes card', () => {
   const changesBlock = {
     type: 'changes' as const,
     changes: [
-      { target: 'exercise' as const, id: 'ex_bench', field: 'rest_seconds' as const, value: 90 },
-      { target: 'setting' as const, field: 'auto_rest' as const, value: false },
+      { target: 'budget' as const, id: 'food', field: 'monthly' as const, value: 300 },
+      {
+        target: 'amount' as const,
+        field: 'add' as const,
+        id: 'food',
+        direction: 'expense' as const,
+        value: 900,
+        day: '2026-10-01',
+        note: 'lunch',
+      },
     ],
     rows: [
-      { subject: 'Bench press', label: 'Rest between sets', from: '2:00', to: '1:30' },
-      { subject: 'Settings', label: 'Start rest automatically', from: 'On', to: 'Off' },
+      { subject: 'Food', label: 'Monthly budget', from: '400 AMD', to: '300 AMD' },
+      { subject: 'Food · lunch', label: 'New expense · 1 Oct', from: '', to: '900 AMD' },
     ],
-    why: 'Shorter rests.',
+    why: 'Spend less on food.',
     status: 'pending' as const,
   };
   const answer = (id: string, extra: object = {}): AiMessage => ({
@@ -260,66 +222,45 @@ describe('a settings-changes card', () => {
   });
   const blockOf = (message: AiMessage | undefined) =>
     message?.role === 'model' ? message.blocks.find((b) => b.type === 'changes') : undefined;
-  const roundTrip = () => sanitizeAi(JSON.parse(JSON.stringify(useAi.getState())));
+  const roundTrip = () => sanitizeAi(JSON.parse(JSON.stringify(chatsForBackup(useAi.getState()))));
 
   it('is marked accepted, discarded, and pending again — only on its own message', () => {
-    useAi.getState().appendMessage('Workout', answer('a1'));
-    useAi.getState().appendMessage('Workout', answer('a2'));
-    useAi.getState().setChangesStatus('Workout', 'a1', 'accepted');
-    const [a1, a2] = useAi.getState().chats.Workout;
+    useAi.getState().appendMessage(answer('a1'));
+    useAi.getState().appendMessage(answer('a2'));
+    useAi.getState().setChangesStatus('a1', 'accepted');
+    const [a1, a2] = useAi.getState().chat;
     expect(blockOf(a1)).toMatchObject({ status: 'accepted' });
     expect(blockOf(a2)).toMatchObject({ status: 'pending' });
     // The text block beside it is untouched.
     expect(a1.role === 'model' && a1.blocks[0]).toEqual({ type: 'text', text: 'Here.' });
-    useAi.getState().setChangesStatus('Workout', 'a1', 'pending');
-    expect(blockOf(useAi.getState().chats.Workout[0])).toMatchObject({ status: 'pending' });
+    useAi.getState().setChangesStatus('a1', 'pending');
+    expect(blockOf(useAi.getState().chat[0])).toMatchObject({ status: 'pending' });
   });
 
   it('is marked in the archive too, after New chat', () => {
-    useAi.getState().appendMessage('Workout', user('q', 'Rest?'));
-    useAi.getState().appendMessage('Workout', answer('a1'));
-    useAi.getState().setChangesStatus('Workout', 'a1', 'accepted');
-    useAi.getState().clearChat('Workout');
+    useAi.getState().appendMessage(user('q', 'Budget?'));
+    useAi.getState().appendMessage(answer('a1'));
+    useAi.getState().setChangesStatus('a1', 'accepted');
+    useAi.getState().clearChat();
     // The Undo, after the chat was filed away.
-    useAi.getState().setChangesStatus('Workout', 'a1', 'pending');
-    const filed = useAi.getState().archive.Workout[0].messages.find((m) => m.id === 'a1');
+    useAi.getState().setChangesStatus('a1', 'pending');
+    const filed = useAi.getState().archive[0].messages.find((m) => m.id === 'a1');
     expect(blockOf(filed)).toMatchObject({ status: 'pending' });
   });
 
-  it('leaves a loop on the same message alone, and is left alone by one', () => {
-    const both: AiMessage = {
-      id: 'a1',
-      role: 'model',
-      blocks: [
-        { type: 'sequence', routineIds: ['r1'], next: 0, why: 'x', status: 'pending' },
-        changesBlock,
-      ],
-      raw: '{}',
-      at: '2026-10-01',
-    };
-    useAi.getState().appendMessage('Workout', both);
-    useAi.getState().setChangesStatus('Workout', 'a1', 'discarded');
-    useAi.getState().setSequenceStatus('Workout', 'a1', 'accepted');
-    const [message] = useAi.getState().chats.Workout;
-    expect(
-      message.role === 'model' && message.blocks.map((b) => 'status' in b && b.status),
-    ).toEqual(['accepted', 'discarded']);
-  });
-
   it('survives a relaunch exactly, status and all', () => {
-    useAi.getState().appendMessage('Tasks', answer('a1'));
-    useAi.getState().setChangesStatus('Tasks', 'a1', 'accepted');
-    const back = roundTrip();
-    expect(blockOf(back.chats.Tasks[0])).toEqual({ ...changesBlock, status: 'accepted' });
-    useAi.getState().setChangesStatus('Tasks', 'a1', 'discarded');
-    expect(blockOf(roundTrip().chats.Tasks[0])).toMatchObject({ status: 'discarded' });
+    useAi.getState().appendMessage(answer('a1'));
+    useAi.getState().setChangesStatus('a1', 'accepted');
+    expect(blockOf(roundTrip().chat[0])).toEqual({ ...changesBlock, status: 'accepted' });
+    useAi.getState().setChangesStatus('a1', 'discarded');
+    expect(blockOf(roundTrip().chat[0])).toMatchObject({ status: 'discarded' });
   });
 
   it('rehydrates a damaged card to what Apply can read, or drops it', () => {
     const blob = (block: object) =>
       sanitizeAi({
         chats: {
-          Workout: [
+          Expenses: [
             {
               id: 'a1',
               role: 'model',
@@ -329,7 +270,7 @@ describe('a settings-changes card', () => {
             },
           ],
         },
-      }).chats.Workout[0];
+      }).chat[0];
     // A junk change and a junk row are dropped; a junk status is pending.
     const mixed = blockOf(
       blob({

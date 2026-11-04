@@ -11,17 +11,12 @@
  *   │ based on 16 weekend days and 40 weekdays │
  *   ╰──────────────────────────────────────────╯
  *
- * EXPENSES APP ONLY, since 3.0.0. Three of the four cards compared two of the
- * old app's logs — tasks against training, spending against training — and no
- * app holds two logs any more, so `insights.insightIdsFor` leaves the weekend
- * card alone and the shell opens this screen only where `insightsOffered`.
- *
  * Every card is a sentence the numbers under it prove, with its sample in
  * micro text — the thresholds that decide whether a card exists at all are in
  * `lib/insights.ts`, and nothing here adds or rounds anything.
  *
  * "Correlation, not cause." sits ABOVE the cards, once, rather than on each:
- * repeated four times it becomes wallpaper. The empty state is not an apology,
+ * repeated on every card it becomes wallpaper. The empty state is not an apology,
  * it is the rules — what will appear and what it takes — so a new user knows
  * the page is waiting on data rather than broken.
  */

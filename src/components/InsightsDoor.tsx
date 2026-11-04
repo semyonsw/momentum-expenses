@@ -1,16 +1,12 @@
 /**
- * InsightsDoor — the way into Insights (X2), at the foot of each history.
+ * InsightsDoor — the way into Insights (X2), at the foot of the history.
  *
  *   ╭──────────────────────────────────────────╮
  *   │ ▮▯  Insights              2 patterns   › │   56 dp, raised glass
  *   ╰──────────────────────────────────────────╯
  *
  * At the foot of the spending history, under Wrapped and above Settings (the
- * T-10 foot row): the past is where a look back belongs. Until 3.0.0 it sat
- * under all three histories, because most insights compared two logs; since the
- * split only the Expenses app has a card left to show (`insights.insightsOffered`),
- * and the shell passes no `onOpenInsights` elsewhere, so the door is not drawn.
- * Rejected: a card on the section's first screen — a page whose cards change
+ * T-10 foot row): the past is where a look back belongs. Rejected: a card on the section's first screen — a page whose cards change
  * once in weeks does not earn a place there.
  *
  * The count is `useInsights`' own, so the door never promises a card the screen

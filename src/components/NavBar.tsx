@@ -1,23 +1,18 @@
 /**
- * NavBar — the app's own section and Settings, on one pane of glass.
+ * NavBar — Finance and Settings, on one pane of glass.
  *
  *   ╭──────────────────────────────╮
- *   │      🏋              ⚙       │
- *   │    Workout        Settings   │
+ *   │      👛              ⚙       │
+ *   │    Finance        Settings   │
  *   ╰──────────────────────────────╯
  *
- * ── TWO ITEMS, EACH IN ITS OWN HALF (3.0) ─────────────────────────────────
+ * ── TWO ITEMS, EACH IN ITS OWN HALF ───────────────────────────────────────
  *
- * From 2.0 to 2.10 the bar was four glyphs around a raised, gradient-filled
- * Home button: Momentum put a landing above three logs, and the way back to it
- * had to be one tap from anywhere. Each log is its own app now
- * (`lib/appVariant.ts`), the section is the landing, and the bar holds exactly
- * what the app has — its section and Settings (`variantSections`). They sit at
- * the quarter points (`lib/sectionNav.navSlots`), each centred in the half it
- * owns. Rejected: keeping two of the old four positions (a hole in the middle
- * where a button used to be reads as something missing) and dropping the bar
- * for a gear in the corner (Settings would stop being one tap from the root,
- * and the blob would have nowhere to go).
+ * The section is the landing, and the bar holds exactly the two roots
+ * (`lib/sectionNav.SECTIONS`). They sit at the quarter points
+ * (`lib/sectionNav.navSlots`), each centred in the half it owns. Rejected:
+ * dropping the bar for a gear in the corner (Settings would stop being one tap
+ * from the root, and the blob would have nowhere to go).
  *
  * ── EVERY ITEM IS NAMED (2.9, redesign #10) ───────────────────────────────
  *
@@ -65,16 +60,12 @@ import { BLOB_HALF, navSlots, type SectionTab } from '../lib/sectionNav';
 import { palette, tint } from '../theme/tokens';
 
 const GLYPH: Record<SectionTab, SymbolName> = {
-  Workout: 'fitness_center',
-  Tasks: 'task_alt',
   Expenses: 'account_balance_wallet',
   Settings: 'settings',
 };
 
 /** The section's own name — printed under the glyph and spoken. Expenses as Finance. */
 const LABEL: Record<SectionTab, string> = {
-  Workout: 'Workout',
-  Tasks: 'Tasks',
   Expenses: 'Finance',
   Settings: 'Settings',
 };
@@ -90,7 +81,7 @@ const LABEL_BOTTOM = 8;
 const LABEL_LINE = 16;
 
 interface NavBarProps {
-  /** The sections this app has, in bar order (`variantSections`). */
+  /** The roots, in bar order (`SECTIONS`). */
   sections: readonly SectionTab[];
   active: SectionTab;
   /**

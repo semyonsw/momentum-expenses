@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { APP_VARIANTS, backupPrefix } from './appVariant';
 import {
+  BACKUP_FILE_PREFIX,
   LEGACY_BACKUP_FILE_PREFIX,
   backupFileBaseName,
   backupFilesToRetire,
@@ -55,47 +55,40 @@ describe('the age of the last backup', () => {
   });
 });
 
+const OTHER_APPS = ['momentum-workout-backup-', 'momentum-tasks-backup-'];
+
 describe('the file name', () => {
-  it('is the app’s own prefix and the LOCAL date', () => {
+  it('is this app’s prefix, unchanged since 3.0.0, and the LOCAL date', () => {
+    expect(BACKUP_FILE_PREFIX).toBe('momentum-expenses-backup-');
     expect(backupFileBaseName(new Date(2026, 8, 2, 23, 59))).toBe(
-      'momentum-workout-backup-2026-09-02',
+      'momentum-expenses-backup-2026-09-02',
     );
-    expect(backupFileBaseName(new Date(2026, 0, 5, 0, 1), 'tasks')).toBe(
-      'momentum-tasks-backup-2026-01-05',
-    );
-    expect(backupFileBaseName(new Date(2026, 0, 5), 'expenses')).toBe(
+    expect(backupFileBaseName(new Date(2026, 0, 5, 0, 1))).toBe(
       'momentum-expenses-backup-2026-01-05',
     );
   });
 
-  it('is never 2.x’s combined name, in any app', () => {
-    // The combined file is what Tasks and Expenses import from: no app may write
-    // over it, or match it in a sweep.
-    for (const variant of APP_VARIANTS) {
-      expect(
-        backupFileBaseName(new Date(2026, 10, 3), variant).startsWith(LEGACY_BACKUP_FILE_PREFIX),
-      ).toBe(false);
-      expect(isBackupFileName('momentum-backup-2026-11-03.json', variant)).toBe(false);
-    }
+  it('is never 2.x’s combined name', () => {
+    // The combined file is what this app imports from: it may never be written
+    // over, or matched in a sweep.
+    expect(backupFileBaseName(new Date(2026, 10, 3)).startsWith(LEGACY_BACKUP_FILE_PREFIX)).toBe(
+      false,
+    );
+    expect(isBackupFileName('momentum-backup-2026-11-03.json')).toBe(false);
   });
 
   it('recognises exactly what SAF makes of it', () => {
-    for (const variant of APP_VARIANTS) {
-      const base = backupFileBaseName(new Date(2026, 9, 15), variant);
-      expect(isBackupFileName(`${base}.json`, variant)).toBe(true);
-      // SAF's answer to a same-named create.
-      expect(isBackupFileName(`${base} (1).json`, variant)).toBe(true);
-      // No extension is not a file SAF wrote.
-      expect(isBackupFileName(base, variant)).toBe(false);
-    }
+    const base = backupFileBaseName(new Date(2026, 9, 15));
+    expect(isBackupFileName(`${base}.json`)).toBe(true);
+    // SAF's answer to a same-named create.
+    expect(isBackupFileName(`${base} (1).json`)).toBe(true);
+    // No extension is not a file SAF wrote.
+    expect(isBackupFileName(base)).toBe(false);
   });
 
-  it('recognises only this app’s files, never another app’s', () => {
-    for (const mine of APP_VARIANTS) {
-      for (const theirs of APP_VARIANTS) {
-        const name = `${backupFileBaseName(new Date(2026, 9, 15), theirs)}.json`;
-        expect(isBackupFileName(name, mine)).toBe(mine === theirs);
-      }
+  it('never recognises Momentum’s other apps’ files', () => {
+    for (const prefix of OTHER_APPS) {
+      expect(isBackupFileName(`${prefix}2026-10-15.json`)).toBe(false);
     }
   });
 
@@ -111,14 +104,14 @@ describe('the file name', () => {
 describe('overwrite or create', () => {
   const today = '2026-10-15';
   const own = (day: string) =>
-    `content://tree/Download/document/Download%2F${backupPrefix('workout')}${day}.json`;
+    `content://tree/Download/document/Download%2F${BACKUP_FILE_PREFIX}${day}.json`;
 
   it('overwrites today’s file in place', () => {
     expect(planBackupWrite({ uri: 'content://a', day: today }, today)).toEqual({
       kind: 'overwrite',
       uri: 'content://a',
     });
-    expect(planBackupWrite({ uri: own(today), day: today }, today, 'workout')).toEqual({
+    expect(planBackupWrite({ uri: own(today), day: today }, today)).toEqual({
       kind: 'overwrite',
       uri: own(today),
     });
@@ -136,21 +129,20 @@ describe('overwrite or create', () => {
     expect(planBackupWrite(undefined, today)).toEqual({ kind: 'create' });
   });
 
-  it('never overwrites or deletes 2.x’s combined file it inherited the record of', () => {
-    // The Workout app's first write after 3.0.0 updates the 2.x install, whose
-    // settings remember `momentum-backup-<day>.json`.
+  it('never overwrites or deletes 2.x’s combined file a restore remembered', () => {
+    // A restored 2.x settings block can remember `momentum-backup-<day>.json`.
     const legacy = 'content://tree/Download/document/Download%2Fmomentum-backup-2026-10-15.json';
-    expect(planBackupWrite({ uri: legacy, day: today }, today, 'workout')).toEqual({
+    expect(planBackupWrite({ uri: legacy, day: today }, today)).toEqual({
       kind: 'create',
     });
-    expect(planBackupWrite({ uri: legacy, day: '2026-10-14' }, today, 'workout')).toEqual({
+    expect(planBackupWrite({ uri: legacy, day: '2026-10-14' }, today)).toEqual({
       kind: 'create',
     });
   });
 
   it('never touches a remembered file that is another app’s', () => {
-    const tasks = `content://tree/Download/document/Download%2F${backupPrefix('tasks')}${today}.json`;
-    expect(planBackupWrite({ uri: tasks, day: today }, today, 'expenses')).toEqual({
+    const tasks = `content://tree/Download/document/Download%2Fmomentum-tasks-backup-${today}.json`;
+    expect(planBackupWrite({ uri: tasks, day: today }, today)).toEqual({
       kind: 'create',
     });
   });
@@ -160,10 +152,10 @@ describe('retiring the old files once the new one exists', () => {
   const file = (name: string) => ({ uri: `content://tree/Download/${name}`, name });
 
   it('deletes the replaced file and every other copy of its own, keeping the new one', () => {
-    const newest = file('momentum-workout-backup-2026-10-15.json');
+    const newest = file('momentum-expenses-backup-2026-10-15.json');
     const files = [
-      file('momentum-workout-backup-2026-10-14.json'),
-      file('momentum-workout-backup-2026-10-15 (1).json'),
+      file('momentum-expenses-backup-2026-10-14.json'),
+      file('momentum-expenses-backup-2026-10-15 (1).json'),
       newest,
     ];
     expect(backupFilesToRetire(files, newest.uri, files[0].uri)).toEqual([
@@ -182,36 +174,33 @@ describe('retiring the old files once the new one exists', () => {
   });
 
   it('leaves older builds’ files and anything the user named alone', () => {
-    const newest = file('momentum-workout-backup-2026-10-15.json');
+    const newest = file('momentum-expenses-backup-2026-10-15.json');
     const files = [
       file('workout-tracker-auto-2026-10-01.json'),
       file('workout-tracker-backup-2026-10-01-0900.json'),
       file('momentum-amounts-2026-10-01-0900.csv'),
       file('momentum-workouts-2026-10-01-0900.csv'),
-      file('momentum-workout-backup-mine.json'),
-      file('momentum-workout-backup-2026-10-01.json.bak'),
+      file('momentum-expenses-backup-mine.json'),
+      file('momentum-expenses-backup-2026-10-01.json.bak'),
       file('photo.jpg'),
       newest,
     ];
     expect(backupFilesToRetire(files, newest.uri)).toEqual([]);
   });
 
-  it('isolates the three apps sharing one folder, and spares the combined 2.x file', () => {
-    // One folder, granted to all three apps, holding every kind of backup.
+  it('spares Momentum’s other apps sharing the folder, and the combined 2.x file', () => {
     const folder = [
       file('momentum-backup-2026-11-03.json'),
       file('momentum-backup-2026-11-02.json'),
-      ...APP_VARIANTS.flatMap((variant) => [
-        file(`${backupPrefix(variant)}2026-11-03.json`),
-        file(`${backupPrefix(variant)}2026-11-04.json`),
+      ...[BACKUP_FILE_PREFIX, ...OTHER_APPS].flatMap((prefix) => [
+        file(`${prefix}2026-11-03.json`),
+        file(`${prefix}2026-11-04.json`),
       ]),
     ];
-    for (const variant of APP_VARIANTS) {
-      const justWritten = `content://tree/Download/${backupPrefix(variant)}2026-11-04.json`;
-      expect(backupFilesToRetire(folder, justWritten, undefined, variant)).toEqual([
-        `content://tree/Download/${backupPrefix(variant)}2026-11-03.json`,
-      ]);
-    }
+    const justWritten = `content://tree/Download/${BACKUP_FILE_PREFIX}2026-11-04.json`;
+    expect(backupFilesToRetire(folder, justWritten)).toEqual([
+      `content://tree/Download/${BACKUP_FILE_PREFIX}2026-11-03.json`,
+    ]);
   });
 });
 
@@ -286,16 +275,14 @@ describe('why a write did not happen', () => {
       'access',
       'off',
       'not-ready',
-      'unreadable-log',
       'write',
     ];
     expect(all.filter(failureNeedsFolder)).toEqual(['no-folder', 'access']);
   });
 
-  it('tells a lost folder from an unreadable log from everything else', () => {
+  it('tells a lost folder from everything else', () => {
     const named = (name: string) => Object.assign(new Error('x'), { name });
     expect(classifyBackupError(named('FolderAccessError'))).toBe('access');
-    expect(classifyBackupError(named('UnreadableLogError'))).toBe('unreadable-log');
     expect(classifyBackupError(new Error('disk full'))).toBe('write');
     expect(classifyBackupError('a string')).toBe('write');
   });

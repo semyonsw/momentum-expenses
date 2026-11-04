@@ -4,25 +4,21 @@
  *
  *   ┌──────────────────────────────────────────────┐
  *   │                  ◌  ◌                        │  ← two rings pulse out (c2, c3)
- *   │                ╭──────╮                      │  ← r 78: a third per store
- *   │                │ ◠ 🏋 │                      │  ← r 70: a gradient arc, spinning
- *   │                ╰──────╯                      │  ← the mark: squeezes, morphs
- *   │                  Workout                     │  ← the app's name, letter by letter
- *   │            TRAIN · LOG · PROGRESS            │
+ *   │                ╭──────╮                      │  ← r 78: fills when the store is in
+ *   │                │ ◠ ₽ │                       │  ← r 70: a gradient arc, spinning
+ *   │                ╰──────╯                      │  ← the mark: squeezes, spins in
+ *   │                 Expenses                     │  ← the app's name, letter by letter
+ *   │             SPEND · SAVE · COUNT             │
  *   │                                              │
- *   │                (✓ 92 workouts)               │  ← ticks when ITS store has
+ *   │                (✓ 3 accounts)                │  ← ticks when the store has
  *   └──────────────────────────────────────────────┘
  *
  * ── THE MARK IS THE APP, IN ONE BEAT ──────────────────────────────────────
  *
  * An 86 dp gradient circle in the theme's three colours, and inside it the
- * app's own glyph (`lib/launchReady.launchBrand`). Until 3.0.0 it held all three
- * logs taking turns — `fitness_center` → `payments` → `task_alt`, each spinning
- * in, holding and spinning out on a 2.7 s loop — because Momentum WAS the three
- * logs. Each app is one log now, so its mark holds one glyph and keeps it; the
- * morph machinery stays for a list of one, which simply never hands over. The
- * circle squeezes on a 0.9 s beat. Every loop is transform or opacity on the
- * native driver: this runs while the JS thread is busiest, hydrating the stores,
+ * app's glyph (`lib/launchReady.LAUNCH_BRAND`), spinning in once and staying.
+ * The circle squeezes on a 0.9 s beat. Every loop is transform or opacity on the
+ * native driver: this runs while the JS thread is busiest, hydrating the store,
  * and a JS-driven animation would stutter exactly then. The keyframes are CSS in
  * the handoff; each is rebuilt as an `Animated.sequence` of its segments, with
  * the handoff's easing on each.
@@ -32,18 +28,14 @@
  * own picture: `expo-splash-screen`'s `preventAutoHideAsync` is not in this
  * build, so Android dismisses its splash on the first frame drawn here.
  *
- * ── THE CHIPS ARE THE TRUTH ───────────────────────────────────────────────
+ * ── THE CHIP IS THE TRUTH ────────────────────────────────────────────────
  *
- * One chip per store this app is built on (`launchReady.launchStores`): the
- * workout log (SQLite) in Workout, the tasks in Tasks, the money in Expenses.
- * It spins until THAT store has really finished, then ticks and counts up to
- * what it holds, and the ring round the mark fills as it does. The Workout app's
- * old tasks and money are still on disk and still hydrate, but its screens never
- * read them, so they get no chip and the launch does not wait for them.
- * `lib/launchReady.ts` paces the ticks and decides when the screen may leave:
- * every store ready and 2.3 s gone, or 6 s gone whatever happened. A store that
- * never reports ready ends the launch at the ceiling and the screen behind it
- * shows its own error state.
+ * One chip, for the money store. It spins until the store has really finished,
+ * then ticks and counts up to the accounts it holds, and the ring round the mark
+ * fills as it does. `lib/launchReady.ts` paces the tick and decides when the
+ * screen may leave: the store ready and 2.3 s gone, or 6 s gone whatever
+ * happened. A store that never reports ready ends the launch at the ceiling and
+ * the screen behind it shows its own error state.
  *
  * It shows on a COLD START only. It is mounted once, by `App`, for the life of the
  * JS process; coming back to the app from the background resumes that process,
@@ -58,19 +50,9 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-na
 
 import { useMotionScale } from '../hooks/useMotionScale';
 import { usePlural, useT } from '../hooks/useT';
-import { APP_VARIANT, BUILD_MARK } from '../lib/appVariant';
-import {
-  LAUNCH_CEILING_MS,
-  launchBrand,
-  launchReady,
-  launchStores,
-  launchTicks,
-  type LaunchStore,
-} from '../lib/launchReady';
+import { LAUNCH_BRAND, LAUNCH_CEILING_MS, launchReady, launchTicked } from '../lib/launchReady';
 import { mixSrgb } from '../lib/theme';
 import { useMoney } from '../state/moneyStore';
-import { useTasks } from '../state/tasksStore';
-import { useWorkoutHistory } from '../state/workoutHistoryStore';
 import { curve, gradientFill, motion, palette, radius, stopTint, tint } from '../theme/tokens';
 import { Lamps } from './glass';
 import { Icon } from './Icon';
@@ -83,10 +65,8 @@ const EASE = curve(motion.ease);
 const MORPH_EASE = Easing.bezier(0.34, 1.3, 0.64, 1);
 const SQUEEZE_EASE = curve(motion.pop);
 /** This app's name, glyph and line — a name, not a sentence, in both languages. */
-const BRAND = launchBrand(APP_VARIANT);
+const BRAND = LAUNCH_BRAND;
 const WORDMARK = BRAND.wordmark;
-/** The stores this app waits for, in chip order. */
-const STORES = launchStores(APP_VARIANT);
 
 /** The mark, and the box the waves and both rings sit in. */
 const MARK = 86;
@@ -97,11 +77,8 @@ const PROGRESS_STROKE = 3;
 const PROGRESS_LENGTH = 2 * Math.PI * PROGRESS_R;
 const SPIN_R = 70;
 
-/** One morph loop, and the glyphs it deals out evenly across it — one, since 3.0. */
+/** The glyph's spin-in is a tenth of this. */
 const MORPH_MS = 2700;
-const GLYPHS: readonly SymbolName[] = [BRAND.glyph];
-/** A single glyph holds still: there is nothing to hand over to. */
-const MORPHS = GLYPHS.length > 1;
 const SQUEEZE_MS = 900;
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -112,40 +89,22 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
   const scale = useMotionScale();
   const reduced = scale === 0;
 
-  /* --- the stores, and when each became ready ------------------------- */
+  /* --- the store, and when it became ready ------------------------- */
   const started = useRef(Date.now()).current;
-  const historyReady = useWorkoutHistory((s) => s.ready);
-  const workoutCount = useWorkoutHistory((s) => s.workouts.length);
-  const taskCount = useTasks((s) => s.tasks.filter((task) => task.archivedAt === null).length);
   const accountCount = useMoney(
     (s) => s.accounts.filter((account) => account.archivedAt === null).length,
   );
-  const [tasksReady, setTasksReady] = useState(() => useTasks.persist.hasHydrated());
   const [moneyReady, setMoneyReady] = useState(() => useMoney.persist.hasHydrated());
   useEffect(() => {
     // Both, deliberately — the listener catches a hydration still in flight, the
     // re-check one that finished between render and effect (`useHydrated.ts`).
-    const offTasks = useTasks.persist.onFinishHydration(() => setTasksReady(true));
-    const offMoney = useMoney.persist.onFinishHydration(() => setMoneyReady(true));
-    if (useTasks.persist.hasHydrated()) setTasksReady(true);
+    const off = useMoney.persist.onFinishHydration(() => setMoneyReady(true));
     if (useMoney.persist.hasHydrated()) setMoneyReady(true);
-    return () => {
-      offTasks();
-      offMoney();
-    };
+    return off;
   }, []);
 
-  const readyAt = useRef<Record<LaunchStore, number | null>>({
-    history: null,
-    tasks: null,
-    money: null,
-  });
-  const stamp = (store: LaunchStore, ready: boolean) => {
-    if (ready && readyAt.current[store] == null) readyAt.current[store] = Date.now() - started;
-  };
-  stamp('history', historyReady);
-  stamp('tasks', tasksReady);
-  stamp('money', moneyReady);
+  const readyAt = useRef<number | null>(null);
+  if (moneyReady && readyAt.current == null) readyAt.current = Date.now() - started;
 
   /* A tenth-of-a-second clock, for as long as this screen lives — at most 6 s. */
   const [elapsed, setElapsed] = useState(0);
@@ -154,32 +113,18 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
     return () => clearInterval(interval);
   }, [started]);
 
-  const ticked = reduced
-    ? {
-        history: readyAt.current.history != null,
-        tasks: readyAt.current.tasks != null,
-        money: readyAt.current.money != null,
-      }
-    : launchTicks(readyAt.current, elapsed, STORES);
-  const state = launchReady({ stores: STORES, ready: ticked, elapsedMs: elapsed });
+  const ticked = reduced ? readyAt.current != null : launchTicked(readyAt.current, elapsed);
+  const state = launchReady({ ready: ticked, elapsedMs: elapsed });
   /*
    * A TAP SKIPS THE WAIT, once the data is actually in. The floor is there for the
    * choreography, and the choreography is for the first look, not the fortieth
-   * launch of the week. Before every store has reported, a tap does nothing: the
+   * launch of the week. Before the store has reported, a tap does nothing: the
    * splash would be leaving onto screens with nothing in them yet.
    */
   const [skipped, setSkipped] = useState(false);
-  const loaded: Record<LaunchStore, boolean> = {
-    history: historyReady,
-    tasks: tasksReady,
-    money: moneyReady,
-  };
-  const allLoaded = STORES.every((store) => loaded[store]);
   /* Reduced motion has no choreography to wait for: leave once the data is in. */
   const exit =
-    state.exit ||
-    (skipped && allLoaded) ||
-    (reduced && (state.stage === STORES.length || elapsed >= LAUNCH_CEILING_MS));
+    state.exit || (skipped && moneyReady) || (reduced && (ticked || elapsed >= LAUNCH_CEILING_MS));
 
   /* --- the exit ------------------------------------------------------- */
   const leave = useRef(new Animated.Value(0)).current;
@@ -203,14 +148,8 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
   const wave1 = useRef(new Animated.Value(0)).current;
   const wave2 = useRef(new Animated.Value(0)).current;
   const tagline = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  /* Each glyph has an IN and an OUT value, so both halves get the overshoot. */
-  const glyphs = useRef(
-    GLYPHS.map(() => ({
-      /* A lone glyph with reduced motion is simply drawn: no spin-in will run. */
-      enter: new Animated.Value(!MORPHS && reduced ? 1 : 0),
-      exit: new Animated.Value(0),
-    })),
-  ).current;
+  /* With reduced motion the glyph is simply drawn: no spin-in will run. */
+  const glyphIn = useRef(new Animated.Value(reduced ? 1 : 0)).current;
 
   useEffect(() => {
     if (reduced) return undefined;
@@ -241,27 +180,8 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
 
     run(Animated.loop(step(spin, 1, 1100, Easing.linear)));
 
-    // `morph`: 0–10 % in, hold to 27 %, out by 35 %, gone for the rest. A lone
-    // glyph spins in once, from the splash-matching empty mark, and stays — on
-    // the loop it would be gone two thirds of the time.
-    if (!MORPHS) {
-      timers.push(
-        setTimeout(() => step(glyphs[0].enter, 1, MORPH_MS * 0.1, MORPH_EASE).start(), 240),
-      );
-    } else
-      glyphs.forEach((glyph, index) =>
-        run(
-          Animated.loop(
-            Animated.sequence([
-              step(glyph.enter, 1, MORPH_MS * 0.1, MORPH_EASE),
-              Animated.delay(MORPH_MS * 0.17),
-              step(glyph.exit, 1, MORPH_MS * 0.08, MORPH_EASE),
-              Animated.delay(MORPH_MS * 0.65),
-            ]),
-          ),
-          (index * MORPH_MS) / GLYPHS.length,
-        ),
-      );
+    // The glyph spins in once, from the splash-matching empty mark, and stays.
+    timers.push(setTimeout(() => step(glyphIn, 1, MORPH_MS * 0.1, MORPH_EASE).start(), 240));
 
     const wave = (v: Animated.Value, delay: number) => run(Animated.loop(step(v, 1, 2400)), delay);
     wave(wave1, 700);
@@ -282,7 +202,7 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* The ring round the mark: its share per ticked store, 700 ms a step. */
+  /* The ring round the mark: filled once the store is ticked, over 700 ms. */
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(progress, {
@@ -322,31 +242,17 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
     [beat, lamps, leave, progress, spin, tagline],
   );
 
-  const allChips: { store: LaunchStore; count: number; label: string }[] = [
-    {
-      store: 'history',
-      count: workoutCount,
-      label: plural(workoutCount, { one: t('workout'), few: 'тренировки', many: t('workouts') }),
-    },
-    {
-      store: 'tasks',
-      count: taskCount,
-      label: plural(taskCount, { one: t('task'), few: 'задачи', many: t('tasks') }),
-    },
-    {
-      store: 'money',
-      count: accountCount,
-      label: plural(accountCount, { one: t('account'), few: 'счёта', many: t('accounts') }),
-    },
-  ];
-  const chips = allChips.filter((chip) => STORES.includes(chip.store));
+  const chipLabel = plural(accountCount, {
+    one: t('account'),
+    few: 'счёта',
+    many: t('accounts'),
+  });
 
   return (
     <Animated.View
       accessibilityLabel={t('Loading')}
-      testID={BUILD_MARK || undefined}
       onTouchEnd={() => {
-        if (allLoaded) setSkipped(true);
+        if (moneyReady) setSkipped(true);
       }}
       style={{
         position: 'absolute',
@@ -393,7 +299,7 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
         <Wave value={wave1} color={tint(0.5)} />
         <Wave value={wave2} color={stopTint(3, 0.5)} />
 
-        {/* The progress ring: its share per ticked store. */}
+        {/* The progress ring: full once the store is ticked. */}
         <Svg
           width={RING_BOX}
           height={RING_BOX}
@@ -421,7 +327,7 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
         </Svg>
 
         {/* The second ring: a gradient arc going round, so the screen is never
-            still between two stores reporting in. */}
+            still while the store reports in. */}
         <Animated.View
           pointerEvents="none"
           style={{
@@ -467,9 +373,7 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
             {...gradientFill()}
             style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           />
-          {GLYPHS.map((name, index) => (
-            <MorphGlyph key={name} name={name} {...glyphs[index]} />
-          ))}
+          <SpinGlyph name={BRAND.glyph} enter={glyphIn} />
         </Animated.View>
       </View>
 
@@ -495,7 +399,7 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
         {t(BRAND.tagline)}
       </Animated.Text>
 
-      {/* What is actually loading, and what each store holds once it has. */}
+      {/* What is actually loading, and what it holds once it has. */}
       <View
         style={{
           position: 'absolute',
@@ -507,16 +411,13 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
           gap: 8,
         }}
       >
-        {chips.map((chip, index) => (
-          <StatusChip
-            key={chip.store}
-            done={ticked[chip.store]}
-            count={chip.count}
-            label={chip.label}
-            delay={900 + index * 90}
-            reduced={reduced}
-          />
-        ))}
+        <StatusChip
+          done={ticked}
+          count={accountCount}
+          label={chipLabel}
+          delay={900}
+          reduced={reduced}
+        />
       </View>
     </Animated.View>
   );
@@ -529,43 +430,18 @@ const MARK_BOX = {
   borderRadius: radius.pill,
 } as const;
 
-/**
- * One glyph of the mark: spins in from −200° at a quarter size, holds, spins
- * out to +200°. `enter` and `exit` are separate values so each half overshoots
- * on its own curve; opacity is their product, rotation their sum.
- */
-function MorphGlyph({
-  name,
-  enter,
-  exit,
-}: {
-  name: SymbolName;
-  enter: Animated.Value;
-  exit: Animated.Value;
-}) {
+/** The mark's glyph: spins in from −200° at a quarter size, overshooting. */
+function SpinGlyph({ name, enter }: { name: SymbolName; enter: Animated.Value }) {
   const style = useMemo(
     () => ({
       position: 'absolute' as const,
-      opacity: Animated.multiply(
-        enter.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
-        exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
-      ),
+      opacity: enter.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
       transform: [
-        {
-          rotate: Animated.add(
-            enter.interpolate({ inputRange: [0, 1], outputRange: [-200, 0] }),
-            exit.interpolate({ inputRange: [0, 1], outputRange: [0, 200] }),
-          ).interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }),
-        },
-        {
-          scale: Animated.multiply(
-            enter.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }),
-            exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0.25] }),
-          ),
-        },
+        { rotate: enter.interpolate({ inputRange: [0, 1], outputRange: ['-200deg', '0deg'] }) },
+        { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.25, 1] }) },
       ],
     }),
-    [enter, exit],
+    [enter],
   );
   return (
     <Animated.View pointerEvents="none" style={style}>

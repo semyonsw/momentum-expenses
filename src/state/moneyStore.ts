@@ -1,8 +1,7 @@
 /**
  * The money log, on disk.
  *
- * AsyncStorage, for the same reason as `tasksStore`: a few thousand amounts is a
- * small blob, every screen reads the whole thing to total it, and there is no
+ * AsyncStorage: a few thousand amounts is a small blob, every screen reads the whole thing to total it, and there is no
  * query here that an index would answer faster than a pass over an array.
  *
  * ── CATEGORIES ARE ARCHIVED, NEVER DELETED ────────────────────────────────
@@ -39,7 +38,7 @@
  *
  * ── THE SEED IS EIGHT EMPTY CATEGORIES ────────────────────────────────────
  *
- * No amounts ship, exactly as no training history ships. The categories do,
+ * No amounts ship. The categories do,
  * because an empty grid with a single dashed `+ Add` in it is a worse first
  * screen than eight named tiles reading `0 AMD` — and a zero here is a fact, in
  * `ink-faint` like every other zero in the app.
@@ -78,7 +77,6 @@ import {
   type RecurringPayment,
 } from '../lib/recurring';
 import type { ID } from '../types/models';
-import { tickTaskSource } from './tasksStore';
 
 export interface MoneyValue {
   accounts: MoneyAccount[];
@@ -408,15 +406,6 @@ function freshStamp(): string {
   return now.toString(36);
 }
 
-/**
- * The day an amount answers the `Track expenses` task on: its own day, clamped
- * to today; a whole-month amount, the day it was recorded. See `addAmount`.
- */
-function taskDayFor(when: AmountWhen): string {
-  const today = dayKey(new Date());
-  return when.kind === 'day' && when.date <= today ? when.date : today;
-}
-
 function cleanDraft(
   draft: RecurringDraft,
   categories: readonly MoneyCategory[],
@@ -445,17 +434,6 @@ export const useMoney = create<MoneyState>()(
             { ...draft, id, value, note: draft.note.trim(), createdAt: new Date().toISOString() },
           ],
         }));
-        /*
-         * Recording an amount is what the `Track expenses` task is asking about,
-         * so it answers itself — ON THE DAY THE AMOUNT IS FOR, not on the day it
-         * was typed. Writing up yesterday's taxi at breakfast should tick
-         * yesterday: the task asks whether the money got written down, and it did.
-         *
-         * A FUTURE day is clamped to today, because a task cannot be answered
-         * before it has been asked, and a whole-month amount has no day at all
-         * (see `lib/money.ts`) so it ticks the day you recorded it.
-         */
-        tickTaskSource('money', taskDayFor(draft.when));
         return id;
       },
 
@@ -732,7 +710,6 @@ export const useMoney = create<MoneyState>()(
        */
       confirmRecurring: (id, date) => {
         let written: ID | null = null;
-        let tickOn: string | null = null;
         set((state) => {
           const item = state.recurring?.find((row) => row.id === id);
           if (!item || !isOccurrence(item.schedule, date)) return {};
@@ -743,7 +720,6 @@ export const useMoney = create<MoneyState>()(
           if (!state.categories.some((category) => category.id === item.categoryId)) return {};
           const when = amountWhenFor(item, date);
           written = amountId;
-          tickOn = taskDayFor(when);
           return {
             amounts: [
               ...state.amounts,
@@ -768,8 +744,6 @@ export const useMoney = create<MoneyState>()(
             ),
           };
         });
-        // The same answer `addAmount` gives the `Track expenses` task.
-        if (tickOn) tickTaskSource('money', tickOn);
         return written;
       },
 

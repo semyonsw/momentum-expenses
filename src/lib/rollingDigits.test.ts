@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { columnMove, columnOffset, digitCells } from './rollingDigits';
-import { workNumeralSize } from './focusType';
 
 /**
  * The columns, not the animation. The animation is only right if the columns
@@ -110,9 +109,12 @@ class Column {
   }
 }
 
-/** Focus mode's numeral and line height for one weight string — `FocusMode`'s arithmetic. */
-function focusLineHeight(value: string): number {
-  const numeral = Math.max(40, Math.min(120, workNumeralSize([{ value, unit: 'KG' }], 250, 120)));
+/**
+ * A numeral fitted to a fixed width, and its line height: the more characters,
+ * the smaller — the way a hero figure shrinks to fit a growing total.
+ */
+function fittedLineHeight(value: string): number {
+  const numeral = Math.max(40, Math.min(120, Math.floor(250 / (value.length * 0.6))));
   return Math.round(numeral * 1.1);
 }
 
@@ -127,7 +129,7 @@ describe('columns always come to rest on a cell', () => {
   it('a size change mid-roll snaps straight to the new cell, with nothing left in flight', () => {
     const col = new Column(7, 132);
     col.set(8, 132);
-    col.set(0, 110, 0.3); // `97.5` → `100`: the numeral shrinks with the digits
+    col.set(0, 110, 0.3); // `97.5` → `100`: a fitted numeral shrinks with the digits
     expect(col.offset).toBeCloseTo(columnOffset(0, 110));
     col.settle();
     expect(col.offset).toBeCloseTo(columnOffset(0, 110));
@@ -149,17 +151,17 @@ describe('columns always come to rest on a cell', () => {
     expect(col.offset).toBe(columnOffset(5, 92));
   });
 
-  it('the focus-mode numeral really does change size with the digits (why the snap exists)', () => {
-    expect(focusLineHeight('100')).not.toBe(focusLineHeight('97.5'));
+  it('a fitted numeral really does change size with the digits (why the snap exists)', () => {
+    expect(fittedLineHeight('100')).not.toBe(fittedLineHeight('97.5'));
   });
 
-  it('400 presses of the weight chips, cut short at random, every column ends on its digit', () => {
+  it('400 quick changes, cut short at random, every column ends on its digit', () => {
     const steps = [2, 0.5, -0.5, -2, 2, 2, -0.5, 2];
     const progress = [0.1, 0.5, 1, 0.33, 0.9];
     let kg = 0;
     const cols = new Map<string, Column>();
     const render = (value: string, fraction: number) => {
-      const lh = focusLineHeight(value);
+      const lh = fittedLineHeight(value);
       for (const cell of digitCells(value)) {
         if (cell.kind !== 'digit') continue;
         const col = cols.get(cell.key);
@@ -176,7 +178,7 @@ describe('columns always come to rest on a cell', () => {
       render(String(kg), 0.2); // and an unrelated re-render while it rolls
     }
     const final = String(kg);
-    const lh = focusLineHeight(final);
+    const lh = fittedLineHeight(final);
     for (const col of cols.values()) col.settle();
     for (const cell of digitCells(final)) {
       if (cell.kind !== 'digit') continue;

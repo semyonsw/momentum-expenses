@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { APP_VARIANTS, variantSections } from './appVariant';
 import {
   EXIT_WINDOW_MS,
+  SECTIONS,
+  SHELL_ROOT,
   backAction,
   edgeBackCommits,
   navSlots,
-  shellRoot,
   slideDir,
 } from './sectionNav';
 
@@ -22,8 +22,8 @@ describe('backAction', () => {
   const base = {
     sheetOpen: false,
     stackDepth: 0,
-    route: 'Workout' as const,
-    root: 'Workout' as const,
+    route: SHELL_ROOT,
+    root: SHELL_ROOT,
     exitArmedAt: null,
     now: 10_000,
   };
@@ -32,7 +32,7 @@ describe('backAction', () => {
     expect(backAction({ ...base, sheetOpen: true, stackDepth: 2 })).toBe('closeSheet');
   });
 
-  it('pops a pushed screen, then goes back to the app’s own section from Settings', () => {
+  it('pops a pushed screen, then goes back to Expenses from Settings', () => {
     expect(backAction({ ...base, route: 'Settings', stackDepth: 1 })).toBe('pop');
     expect(backAction({ ...base, route: 'Settings' })).toBe('root');
   });
@@ -42,43 +42,24 @@ describe('backAction', () => {
     expect(backAction({ ...base, exitArmedAt: 9_000 })).toBe('exit');
     expect(backAction({ ...base, exitArmedAt: 10_000 - EXIT_WINDOW_MS - 1 })).toBe('armExit');
   });
-
-  it('arms the exit on each app’s own section, never on Settings', () => {
-    for (const variant of APP_VARIANTS) {
-      const root = shellRoot(variant);
-      expect(backAction({ ...base, route: root, root })).toBe('armExit');
-      expect(backAction({ ...base, route: 'Settings', root })).toBe('root');
-    }
-  });
 });
 
-describe('shellRoot', () => {
-  it('opens each app on its own section', () => {
-    expect(shellRoot('workout')).toBe('Workout');
-    expect(shellRoot('tasks')).toBe('Tasks');
-    expect(shellRoot('expenses')).toBe('Expenses');
+describe('the root', () => {
+  it('opens on Expenses', () => {
+    expect(SHELL_ROOT).toBe('Expenses');
+    expect(SECTIONS).toEqual(['Expenses', 'Settings']);
   });
 });
 
 describe('navSlots', () => {
-  it('puts a two-item bar at the quarters, with no gap left for a Home button', () => {
-    expect(navSlots(['Tasks', 'Settings'])).toEqual({ Tasks: 0.25, Settings: 0.75 });
-  });
-
-  it('places only the sections it is given', () => {
-    for (const variant of APP_VARIANTS) {
-      expect(Object.keys(navSlots(variantSections(variant)))).toEqual([
-        shellRoot(variant),
-        'Settings',
-      ]);
-    }
+  it('puts the two-item bar at the quarters, with no gap left for a Home button', () => {
+    expect(navSlots(SECTIONS)).toEqual({ Expenses: 0.25, Settings: 0.75 });
   });
 });
 
 describe('slideDir', () => {
-  it('slides the way the blob goes on the bar the app draws', () => {
-    const bar = variantSections('expenses');
-    expect(slideDir(bar, 'Expenses', 'Settings')).toBe(1);
-    expect(slideDir(bar, 'Settings', 'Expenses')).toBe(-1);
+  it('slides the way the blob goes on the bar', () => {
+    expect(slideDir(SECTIONS, 'Expenses', 'Settings')).toBe(1);
+    expect(slideDir(SECTIONS, 'Settings', 'Expenses')).toBe(-1);
   });
 });
