@@ -435,6 +435,18 @@ export function applyChanges(messageId: string): Applied | null {
     message?.role === 'model' ? message.blocks.find((b) => b.type === 'changes') : undefined;
   if (!block || block.type !== 'changes' || block.status !== 'pending') return null;
 
+  /* Pinned first, as the amount editor does: the card's figures are in the scale
+     the context described, and an empty USD log that took its first amount
+     without a pin would read every cent of it as a whole dollar from then on. */
+  const log = useMoney.getState();
+  log.pinScale(
+    moneyScale({
+      pinned: log.scale,
+      empty: logIsEmpty(log.amounts, log.accounts),
+      currency: useSettings.getState().currencyCode,
+    }),
+  );
+
   const budgetsBefore = useMoney.getState().budgets ?? [];
   /* The amounts this card wrote, filled in as they apply, so the Undo removes
      exactly those rows. */

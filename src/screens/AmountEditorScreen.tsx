@@ -152,6 +152,7 @@ import { useMoney } from '../state/moneyStore';
 import { useLanguage, useT } from '../hooks/useT';
 import { useSettings } from '../state/settingsStore';
 import { TOUCH_MIN, slopInsets } from '../lib/hitTarget';
+import { figureFontSize } from '../lib/stepperFont';
 import {
   curve,
   focalType,
@@ -349,6 +350,15 @@ export function AmountEditorScreen({
   const [heroHeight, setHeroHeight] = useState(HERO_GUESS);
   /** Said out loud when `Save` is pressed with nothing typed. */
   const [complaint, setComplaint] = useState(false);
+  /*
+   * The hero's row and the currency beside the number, measured, so the number
+   * gets what is left: twelve digits with their commas are ~500 dp at 62, and
+   * the row is ~330 on a 360 dp phone — the tail of the amount and the
+   * currency ran off the glass. Sized from the string (`figureFontSize`), not
+   * `adjustsFontSizeToFit`, for the first-frame reason in `lib/stepperFont.ts`.
+   */
+  const [heroRowWidth, setHeroRowWidth] = useState(0);
+  const [currencyWidth, setCurrencyWidth] = useState(0);
 
   const chosen = live.find((option) => option.id === category) ?? null;
   const chosenAccount = liveAccounts.find((option) => option.id === account) ?? null;
@@ -473,6 +483,15 @@ export function AmountEditorScreen({
      `bottom: 318`. The gesture strip is added on top of both, the same way. */
   const keypadHeight = 4 * KEY_HEIGHT + 3 * KEY_GAP;
   const saveBottom = KEYPAD_FOOT + keypadHeight + 16;
+
+  /* The caret (3 + 8) and the currency's `ml-sm` (8) share the row too. */
+  const shown = formatEntry(digits);
+  const amountRoom = heroRowWidth - currencyWidth - 19;
+  const amountSize =
+    heroRowWidth > 0 && amountRoom > 0
+      ? figureFontSize(shown, amountRoom, focalType.amount.fontSize)
+      : focalType.amount.fontSize;
+  const amountScale = amountSize / focalType.amount.fontSize;
 
   const subline = transfer
     ? chosenFrom && chosenTo
@@ -633,24 +652,29 @@ export function AmountEditorScreen({
           {/* Faint at zero, ink the moment there is something to read, and a
               caret that blinks at 1 s so the number reads as the thing being
               typed into. */}
-          <View style={{ marginTop: 2, height: 70 }} className="flex-row items-end">
+          <View
+            onLayout={(event) => setHeroRowWidth(event.nativeEvent.layout.width)}
+            style={{ marginTop: 2, height: 70 }}
+            className="flex-row items-end"
+          >
             {/* It ROLLS as digits land — the number is seen growing. */}
             <RollingNumber
-              value={formatEntry(digits)}
-              lineHeight={focalType.amount.lineHeight}
+              value={shown}
+              lineHeight={Math.round(focalType.amount.lineHeight * amountScale)}
               duration={350}
               accessibilityLabel={`${t('Amount in {currency}', { currency })}: ${formatValue(value, scale)}`}
               style={[
                 {
-                  fontSize: focalType.amount.fontSize,
-                  letterSpacing: focalType.amount.letterSpacing,
+                  fontSize: amountSize,
+                  letterSpacing: focalType.amount.letterSpacing * amountScale,
                   color: digits === '' ? AMOUNT_EMPTY : palette.ink,
                 },
               ]}
               className="font-semibold"
             />
-            <Caret />
+            <Caret scale={amountScale} />
             <Text
+              onLayout={(event) => setCurrencyWidth(event.nativeEvent.layout.width)}
               maxFontSizeMultiplier={1.3}
               style={{ fontSize: 22, lineHeight: 26, marginBottom: 10 }}
               className="ml-sm font-semibold text-ink-muted"
@@ -833,7 +857,7 @@ export function AmountEditorScreen({
  * hard on/off is the one shape everybody already knows means "typing goes
  * here". Opacity on the native driver, so it costs the JS thread nothing.
  */
-function Caret() {
+function Caret({ scale = 1 }: { scale?: number }) {
   const on = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const step = (toValue: number) =>
@@ -849,9 +873,10 @@ function Caret() {
       pointerEvents="none"
       style={{
         width: 3,
-        height: 48,
+        // Shrinks with the number, so a long amount is not under a tall bar.
+        height: Math.round(48 * scale),
         marginLeft: 8,
-        marginBottom: 9,
+        marginBottom: Math.round(9 * scale),
         borderRadius: 2,
         backgroundColor: palette.acc,
         opacity: on,

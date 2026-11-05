@@ -191,9 +191,11 @@ export function MoneyCalendar({
                 <View
                   key={item.categoryId}
                   className="mb-xs mr-sm h-[30px] flex-row items-center rounded-pill px-md"
-                  style={{ backgroundColor: heat.empty }}
+                  /* A wrapping row does not shrink its items: a long name ran the
+                     pill off the card and wrapped inside its fixed 30 dp. */
+                  style={{ backgroundColor: heat.empty, maxWidth: '100%' }}
                 >
-                  <Text className="text-label tabular-nums text-ink">
+                  <Text numberOfLines={1} className="shrink text-label tabular-nums text-ink">
                     {`${category?.glyph ?? '•'} ${category?.name ?? t('Archived')} · ${formatValue(item.total, scale)}`}
                   </Text>
                 </View>

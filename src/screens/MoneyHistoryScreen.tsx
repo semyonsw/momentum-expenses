@@ -102,7 +102,7 @@ import {
   Separator,
   TextButton,
 } from '../components/primitives';
-import { dayKey, formatLongDay, formatMonth, formatShortDay, shiftDay } from '../lib/days';
+import { formatLongDay, formatMonth, formatShortDay, shiftDay } from '../lib/days';
 import { tap } from '../lib/feedback';
 import {
   categoryShares,
@@ -138,6 +138,7 @@ import { moneyTone, palette } from '../theme/tokens';
 import { noteFolds } from '../lib/noteFold';
 import { useSettings } from '../state/settingsStore';
 import { useMoneyScale } from '../hooks/useMoneyScale';
+import { useToday } from '../hooks/useToday';
 import { useLanguage, useT, type Translate } from '../hooks/useT';
 import { plural, t as translate, type Language } from '../lib/i18n';
 import type { ID } from '../types/models';
@@ -232,7 +233,9 @@ export function MoneyHistoryScreen({
     () => useSettings.getState().moneyDefaultDirection,
   );
 
-  const today = dayKey(new Date());
+  /* State that turns at midnight: a clock read here only moved when something
+     else re-rendered, so the chart and the `Today` chip held yesterday. */
+  const today = useToday();
   /*
    * Which day the list below is reading — the route's (see `onChangeDay`), and
    * never the chart's range: they answer different questions, and a day that

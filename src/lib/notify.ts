@@ -22,7 +22,7 @@
  * alerts — the budget screen says what the alert would have said.
  */
 
-import { Linking, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 import { t, type Language } from './i18n';
@@ -113,15 +113,6 @@ export async function ensureNotificationPermission(): Promise<'granted' | 'denie
     return asked.canAskAgain === false ? 'blocked' : 'denied';
   } catch {
     return 'denied';
-  }
-}
-
-/** The app's own page in the phone's Settings, where a blocked permission lives. */
-export async function openNotificationSettings(): Promise<void> {
-  try {
-    await Linking.openSettings();
-  } catch {
-    // No settings app to open. Nothing else can grant it.
   }
 }
 

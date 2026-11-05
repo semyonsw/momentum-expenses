@@ -100,7 +100,8 @@ export interface AppliedCounts extends BackupCounts {
  * to trust the feature.
  */
 export function applyBackup(payload: BackupPayload): AppliedCounts {
-  if (payload.money == null) {
+  // Not an object is not a log: `importMoney` would read it as an empty one.
+  if (typeof payload.money !== 'object' || payload.money === null || Array.isArray(payload.money)) {
     throw new Error(t('That file has no expenses in it.', useSettings.getState().language));
   }
 

@@ -54,7 +54,6 @@ import type { WrappedPeriod } from '../lib/wrapped';
 import { Hold } from './Hold';
 import { ShellStage, TRANSITION_MS, type ShellTransition } from './ShellStage';
 import { PushHost } from './PushHost';
-import { mayLeave } from './leaveGuard';
 import { MoneySettingsScreen } from '../screens/MoneySettingsScreen';
 import { BudgetsScreen } from '../screens/BudgetsScreen';
 import { RecurringScreen } from '../screens/RecurringScreen';
@@ -333,8 +332,6 @@ export function AppShell() {
    */
   const leaveTop = useRef<() => void>(pop);
   leaveTop.current = () => {
-    // A screen with unsaved edits asks first — see `navigation/leaveGuard.ts`.
-    if (!mayLeave()) return;
     pop();
   };
 

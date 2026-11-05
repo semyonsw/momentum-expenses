@@ -267,7 +267,7 @@ function AmountRow({
       className="h-row-lg flex-row items-center px-lg"
     >
       <View className="flex-1 pr-md">
-        <Text className="text-body tabular-nums text-ink">
+        <Text numberOfLines={1} className="text-body tabular-nums text-ink">
           {amount.direction === 'income' ? '+' : ''}
           {formatMoney(amount.value, currency, units)}
         </Text>

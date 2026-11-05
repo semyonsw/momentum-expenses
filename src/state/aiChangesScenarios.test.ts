@@ -259,3 +259,25 @@ describe('an Expenses card', () => {
     expect(snapshot()).toEqual(before);
   });
 });
+
+describe('the scale of a fresh cents log', () => {
+  it('an amount from a card pins the scale it was written in', async () => {
+    useSettings.getState().setCurrencyCode('USD');
+    useMoney.setState({
+      categories: CATEGORIES,
+      amounts: [],
+      budgets: undefined,
+      scale: undefined,
+      accounts: useMoney.getState().accounts.map((a) => ({ ...a, opening: 0 })),
+    });
+    // 12.50 USD, in the minor units the context told the model about.
+    const { id } = await ask(
+      reply([{ target: 'amount', id: 'food', field: 'add', number: 1250, text: 'lunch' }]),
+    );
+    expect(applyChanges(id)).not.toBeNull();
+    expect(useMoney.getState().amounts.map((a) => a.value)).toEqual([1250]);
+    // Without the pin the log, no longer empty, fell back to whole units and
+    // read that lunch as 1,250 dollars.
+    expect(useMoney.getState().scale).toBe(2);
+  });
+});

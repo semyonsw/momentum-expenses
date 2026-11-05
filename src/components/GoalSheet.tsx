@@ -34,6 +34,7 @@ import {
 } from './primitives';
 import { useLanguage, useT } from '../hooks/useT';
 import { formatMonth, parseDay } from '../lib/days';
+import { lastGlyph } from '../lib/glyph';
 import { monthEndAhead, type GoalDraft } from '../lib/goals';
 import type { MoneyAccount } from '../lib/money';
 
@@ -83,7 +84,9 @@ export function GoalSheet({
           <FieldWell
             value={draft.glyph}
             placeholder="🎯"
-            onChangeText={(glyph) => patch({ glyph: [...glyph].slice(-2).join('') })}
+            // By grapheme, like every other glyph field: two CODE POINTS cut a
+            // ZWJ emoji in half and kept two pictures when one replaced another.
+            onChangeText={(text) => patch({ glyph: lastGlyph(text) })}
             accessibilityLabel={t('Glyph')}
           />
         </View>

@@ -11,17 +11,11 @@
 import { useMemo } from 'react';
 
 import { achievements, logFacts, type Badge, type LogFacts } from '../lib/achievements';
-import { engagementOn, engagementView, type EngagementView } from '../lib/engagement';
+import { engagementOn } from '../lib/engagement';
 import { levelProgress, xpBreakdown, type LevelProgress, type XpLine } from '../lib/xp';
 import { useMoney } from '../state/moneyStore';
 import { useSettings } from '../state/settingsStore';
 import { useToday } from './useToday';
-
-/** Which Wave 3 pieces may appear, from the one switch. */
-export function useEngagementView(): EngagementView {
-  const on = useSettings((s) => engagementOn(s));
-  return useMemo(() => engagementView(on), [on]);
-}
 
 /** Every series the badges read, or null while the switch is off. */
 function useLogFacts(): LogFacts | null {

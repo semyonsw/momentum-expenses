@@ -452,7 +452,6 @@ export function MoneyScreen({
   const tileBudgets = useMemo(() => {
     const map = new Map<ID, BudgetStatus>();
     if (direction !== 'expense' || interval === 'year' || interval === 'all') return map;
-    const today = dayKey(new Date());
     for (const budget of visibleBudgets(budgets ?? [], categories)) {
       map.set(
         budget.categoryId,
@@ -460,15 +459,16 @@ export function MoneyScreen({
       );
     }
     return map;
-  }, [amounts, budgetMonthIndex, budgetYear, budgets, categories, direction, interval]);
-  /* The plans row: how many budgets are past 100% this month. */
+  }, [amounts, budgetMonthIndex, budgetYear, budgets, categories, direction, interval, today]);
+  /* The plans row: how many budgets are past 100% this month. Keyed on `today`
+     (state that turns at midnight), not a clock read inside the memo: that one
+     kept last month's count past the 1st until an amount happened to change. */
   const overCount = useMemo(() => {
-    const now = new Date();
-    const today = dayKey(now);
+    const now = parseDay(today) ?? new Date();
     return visibleBudgets(budgets ?? [], categories).filter(
       (budget) => budgetStatus(budget, amounts, now.getFullYear(), now.getMonth(), today).over,
     ).length;
-  }, [amounts, budgets, categories]);
+  }, [amounts, budgets, categories, today]);
   const budgetCount = visibleBudgets(budgets ?? [], categories).length;
 
   /*
@@ -1293,6 +1293,8 @@ function AccountChip({
           height: 38,
           flexDirection: 'row',
           alignItems: 'center',
+          // A wrapping row never shrinks its items: a long name ran off the screen.
+          maxWidth: '100%',
           paddingLeft: 16,
           paddingRight: selected ? 5 : 16,
           borderRadius: radius.pill,
@@ -1320,8 +1322,9 @@ function AccountChip({
       ) : null}
       <Text className="mr-sm text-label">{account.glyph}</Text>
       <Text
+        numberOfLines={1}
         className={[
-          'text-label',
+          'shrink text-label',
           selected ? 'font-semibold text-on-acc' : 'font-medium text-ink-muted',
         ].join(' ')}
       >

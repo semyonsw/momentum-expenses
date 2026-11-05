@@ -273,6 +273,13 @@ export function parseBackup(text: string, lang: Language = 'en'): ParseResult {
     };
   }
 
+  // A `money` that is not an object holds no log, and `importMoney` would read it
+  // as an EMPTY one — every amount on the phone replaced by nothing. Refused
+  // here, while the user is still looking at a sheet and not at an empty grid.
+  if (!isRecord(raw.money)) {
+    return { ok: false, error: t('That file has no expenses in it.', lang) };
+  }
+
   const payload: BackupPayload = {
     settings: raw.settings ?? null,
     money: raw.money,

@@ -355,7 +355,8 @@ export function editBalanceInput(shown: string, text: string): string {
 
 export function formatValue(value: number, scale = 0): string {
   const rounded = Math.round(Math.abs(value));
-  const sign = value < 0 ? '-' : '';
+  // Only a figure that is still below zero once rounded: `-0.4` is `0`, not `-0`.
+  const sign = value < 0 && rounded !== 0 ? '-' : '';
   if (scale <= 0) return sign + rounded.toLocaleString('en-US');
   // A log in cents (`lib/moneyUnits.ts`): `1250` is 12.50, and a whole `1200` is
   // `12` — the point only appears when there is something after it.
