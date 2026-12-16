@@ -120,10 +120,9 @@ export interface PromptFacts {
   lastMonth?: number;
 }
 
-/** A month name as it sits mid-sentence: lower case in Russian, capitalised in English. */
+/** A month name as it sits mid-sentence. */
 function monthWord(month: number, lang: Language): string {
-  const name = monthNames(lang)[((month % 12) + 12) % 12];
-  return lang === 'ru' ? name.toLowerCase() : name;
+  return monthNames(lang)[((month % 12) + 12) % 12];
 }
 
 /**

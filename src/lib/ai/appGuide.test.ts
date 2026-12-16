@@ -57,7 +57,7 @@ describe('the app guide', () => {
     expect(guide).toContain('### Finance screen');
     expect(guide).not.toMatch(/routine|workout|### Tasks screen|Daily tasks settings/i);
     expect(guide).not.toMatch(/\bHome\b/);
-    expect(guide).toContain('Two items: "Finance"');
+    expect(guide).toContain('Three items: "Finance"');
   });
 
   it('lists only what the assistant can change', () => {

@@ -1,228 +1,160 @@
 /**
- * ScreenHeader — the one header every screen uses.
+ * ScreenHeader — the top of every PUSHED screen (3.1).
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹   PULL + SWIMMING                [ Finish ] │
- *   │     11 of 18 sets · 42 min                    │
+ *   │ ‹ Back                          (⋯ More)     │
+ *   │                                              │
+ *   │ [▣] Transport                                │  ← 30 px Manrope, a real title
+ *   │     Cash · December                          │  ← subtitle, muted
  *   └──────────────────────────────────────────────┘
  *
- * Three slots and nothing else: back, a Micro kicker (plus an optional Label
- * subtitle), and at most one pill action. Every screen in the app fits that,
- * which is why there is no per-screen header component.
+ * ── WHY "‹ Back" AND NOT A CIRCLE ─────────────────────────────────────────
  *
- * The kicker can go accent to signal a transient mode — reordering a routine
- * says `MOVING · PULL TO STOMACH` — and the action can demote to `surface-alt`
- * when it isn't the thing to do right now. Those two switches cover every
- * header state in the design.
+ * 3.0 drew a 46 dp glass circle with a chevron in it, and a 13 px uppercase
+ * kicker beside it for a title. The circle was the most-used control in the app
+ * and the only one with no word on it; the kicker read as a breadcrumb, so a
+ * screen had no name you could see from arm's length. Now the chevron carries
+ * its word, and the screen's name is the largest text in the header — the
+ * mockups' `<h1>`.
  *
- * ── THE v3 SIZES ──────────────────────────────────────────────────────────
+ * ── THE RIGHT SIDE IS LABELLED PILLS, AT MOST TWO ─────────────────────────
  *
- * The prototype's pushed header: a 60 dp row, a 46 dp ghost-glass back circle
- * (the same circle as the section top bar's buttons, so leaving a screen and
- * opening one are the same size of target), a kicker at 13 / ls 1.4 in
- * ink-muted and a subline at 14.5 in ink. Both lines RUN rather than truncate —
- * a routine's name is exactly the kind of string that is longer than the row.
+ * `More`, `Past chats`: outlined pills with an optional leading glyph and
+ * always a word. Two is what fits beside `Back` on a 360 dp phone with the
+ * words at 14 px; a third action belongs in the screen, not the corner. They
+ * are NOT the screen's commit — that is the full-width `PrimaryButton` at the
+ * foot (`buttons.tsx`). A `Save` up here is 600 dp of thumb travel from where
+ * the hand is.
+ *
+ * In the flow, not floating: the header scrolls nothing under it, so it has no
+ * glass and no inset contract — a screen just puts its ScrollView below it.
+ *
+ * 3.0's `kicker` prop is gone; its callers pass `title`. `action`/`iconAction`
+ * (a single pill, a bare glyph) had no callers left and became `actions`.
  */
 
 import type { ReactNode } from 'react';
-import { Animated, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Text, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useT } from '../hooks/useT';
-import { palette, radius } from '../theme/tokens';
+import { fonts, gutter, palette, soft, tint, touchMin, typeScale } from '../theme/tokens';
 import { BubblePressable } from './bubbles';
 import { Icon, type IconName } from './Icon';
-import { usePressScale } from './motion';
-import { FADE_ON, RunningText } from './RunningText';
-import { SpecularEdge } from './glass';
+import { pressedStyle } from './motion';
 
-/** Matches `SectionTopBar`'s buttons. */
-const CIRCLE = 46;
-const GHOST: ViewStyle = {
-  height: CIRCLE,
-  width: CIRCLE,
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: radius.pill,
-  overflow: 'hidden',
-  borderWidth: 1,
-  borderColor: 'rgba(236,241,238,0.07)',
-  backgroundColor: 'rgba(236,241,238,0.055)',
-};
-const GHOST_GLYPH = '#AEB9B3';
-
+/** One labelled pill in a header's corner. */
 export interface HeaderAction {
+  /** Stable across renders. Defaults to the label. */
+  key?: string;
+  /** The visible word(s) — `More`, `Past chats`. Also spoken, unless overridden. */
   label: string;
   onPress: () => void;
-  /** `primary` = green fill. `muted` = surface-alt, for "not yet / not now". */
-  tone?: 'primary' | 'muted';
-  /**
-   * A glyph before the label — `Edit exercise` carries the pencil (#17). The
-   * label stays: the glyph says what kind of thing, the word says which.
-   */
+  /** A glyph before the word. Never instead of it. */
   icon?: IconName;
-}
-
-/**
- * A 46 dp glyph LEFT of the pill action.
- *
- * One caller: the routine editor's die. It is a glyph rather than a second pill
- * because the pill is the commit — `Save` — and two pills in one corner is two
- * things that look equally like the way out of the screen. A circle the same
- * size as the ones in `SectionTopBar` reads as what it is: a thing that does
- * something to the screen you are on, not a thing that leaves it.
- */
-export interface HeaderIconAction {
-  icon: IconName;
-  label: string;
-  onPress: () => void;
-  /** Held rather than tapped — the die's "ask me what to put in it". */
-  onLongPress?: () => void;
-  /**
-   * The hold's mark (U11): a `⋮` beside the circle that opens what the hold
-   * opens, by a tap. A hold nobody can see is a feature nobody finds — see
-   * `lib/discoverability.ts`. Spoken as `optionsLabel`.
-   */
-  onOptions?: () => void;
-  optionsLabel?: string;
-  /** Lit, while it is doing something. */
-  active?: boolean;
+  /** A fuller spoken name — `More for Transport`. */
+  accessibilityLabel?: string;
 }
 
 interface ScreenHeaderProps {
-  /** Uppercase kicker, 13 / ls 1.4. Reads as a location, not a title. */
-  kicker: string;
-  /** Tinted kicker for a transient mode (reorder, moving, recording). */
-  kickerTone?: 'faint' | 'green';
-  /** Second line, 14.5 ink tabular — progress, counts, dates. */
+  /** The screen's name, 30 px Manrope bold. Up to two lines, then an ellipsis. */
+  title: string;
+  /** One muted line under it — where, when, how many. */
   subtitle?: string;
+  /** Draws `‹ Back`. Absent only on a screen that cannot be left this way. */
   onBack?: () => void;
-  action?: HeaderAction;
-  /** A glyph button before the pill. See `HeaderIconAction`. */
-  iconAction?: HeaderIconAction;
-  /**
-   * The hairline under the header. Absent where the content below is itself a
-   * distinct surface (a search field), so the two rules don't stack.
-   */
+  /** `Back` unless a screen has a better word (`Close`). */
+  backLabel?: string;
+  /** Labelled pills on the right of the Back row. At most two — see the header. */
+  actions?: readonly HeaderAction[];
+  /** Beside the title — an `IconTile size={48}` for a category's own page. */
+  leading?: ReactNode;
+  /** A hairline under the header, for content that scrolls right up to it. */
   bordered?: boolean;
+  /** Under the title, inside the header — a `Segmented`, a search field. */
   children?: ReactNode;
 }
 
 export function ScreenHeader({
-  kicker,
-  kickerTone = 'faint',
+  title,
   subtitle,
   onBack,
-  action,
-  iconAction,
-  bordered = true,
+  backLabel,
+  actions = [],
+  leading,
+  bordered = false,
   children,
 }: ScreenHeaderProps) {
   const t = useT();
   const insets = useSafeAreaInsets();
+  const hasTopRow = onBack != null || actions.length > 0;
 
   return (
     <View
       style={{
-        paddingTop: insets.top,
-        paddingRight: 12,
-        paddingBottom: 8,
-        paddingLeft: onBack ? 10 : 16,
+        paddingTop: insets.top + 8,
+        paddingHorizontal: gutter,
+        paddingBottom: 12,
+        backgroundColor: palette.bg,
+        borderBottomWidth: bordered ? 1 : 0,
+        borderBottomColor: palette.hairline,
       }}
-      className={['bg-bg', bordered ? 'border-b border-b-hairline' : ''].join(' ')}
     >
-      <View style={{ minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {onBack ? (
-          <GhostCircle onPress={onBack} label={t('Back')}>
-            <Icon name="chevron-left" size={22} color={palette.ink} />
-          </GhostCircle>
-        ) : null}
-
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <RunningText
-            text={kicker}
-            fadeColor={FADE_ON.page}
-            maxFontSizeMultiplier={1.3}
-            style={{
-              fontSize: 13,
-              lineHeight: 16,
-              letterSpacing: 1.4,
-              fontWeight: '600',
-              textTransform: 'uppercase',
-              color: kickerTone === 'green' ? palette.acc : palette.inkMuted,
-            }}
-          />
-          {subtitle ? (
-            <RunningText
-              text={subtitle}
-              fadeColor={FADE_ON.page}
-              containerStyle={{ marginTop: 3 }}
-              style={{ fontSize: 14.5, lineHeight: 19, color: palette.ink }}
-              className="tabular-nums"
-            />
+      {hasTopRow ? (
+        <View
+          style={{
+            minHeight: touchMin,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          {onBack ? <BackButton label={backLabel ?? t('Back')} onPress={onBack} /> : <View />}
+          {actions.length > 0 ? (
+            <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
+              {actions.map((action) => (
+                <HeaderPill key={action.key ?? action.label} action={action} variant="outline" />
+              ))}
+            </View>
           ) : null}
         </View>
+      ) : null}
 
-        {iconAction ? (
-          <GhostCircle
-            onPress={iconAction.onPress}
-            onLongPress={iconAction.onLongPress}
-            label={iconAction.label}
-            active={iconAction.active}
+      <View
+        style={{
+          marginTop: hasTopRow ? 12 : 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 14,
+        }}
+      >
+        {leading}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.2}
+            style={[typeScale.pageTitle, { color: palette.ink }]}
           >
-            <Icon
-              name={iconAction.icon}
-              size={23}
-              color={iconAction.active ? palette.acc : GHOST_GLYPH}
-            />
-          </GhostCircle>
-        ) : null}
-
-        {/* 28 wide and 46 tall, reaching 44 with slop that stops 4 dp in — the
-            circle's own slop is 6 and the row's gap is 10, so the two never
-            overlap. */}
-        {iconAction?.onOptions ? (
-          <Pressable
-            onPress={iconAction.onOptions}
-            hitSlop={{ left: 4, right: 12, top: 0, bottom: 0 }}
-            accessibilityRole="button"
-            accessibilityLabel={iconAction.optionsLabel ?? iconAction.label}
-            style={{ height: CIRCLE, width: 28, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Icon name="more" size={20} color={GHOST_GLYPH} />
-          </Pressable>
-        ) : null}
-
-        {action ? (
-          <Pressable
-            onPress={action.onPress}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-            className={[
-              'h-[40px] flex-row items-center justify-center rounded-pill px-lg',
-              action.tone === 'muted' ? 'border border-hairline bg-surface-alt' : 'bg-green',
-            ].join(' ')}
-          >
-            {action.icon ? (
-              <View className="mr-xs">
-                <Icon
-                  name={action.icon}
-                  size={14}
-                  color={action.tone === 'muted' ? palette.inkMuted : palette.onAcc}
-                />
-              </View>
-            ) : null}
+            {title}
+          </Text>
+          {subtitle ? (
             <Text
-              className={[
-                'text-label font-semibold',
-                action.tone === 'muted' ? 'text-ink-muted' : 'text-on-acc',
-              ].join(' ')}
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.3}
+              style={{
+                fontFamily: fonts.ui,
+                fontSize: 14,
+                lineHeight: 20,
+                color: palette.inkMuted,
+                fontVariant: ['tabular-nums'],
+              }}
             >
-              {action.label}
+              {subtitle}
             </Text>
-          </Pressable>
-        ) : null}
+          ) : null}
+        </View>
       </View>
 
       {children}
@@ -230,39 +162,93 @@ export function ScreenHeader({
   );
 }
 
-/** The 46 dp ghost-glass circle: back, and the one glyph action. */
-function GhostCircle({
-  onPress,
-  onLongPress,
-  label,
-  active,
-  children,
-}: {
-  onPress: () => void;
-  onLongPress?: () => void;
-  label: string;
-  active?: boolean;
-  children: ReactNode;
-}) {
-  const press = usePressScale(0.94);
+/**
+ * `‹ Back` — 44 tall, its chevron hanging 10 dp into the gutter so the WORD
+ * lines up with the title under it, the way the mockups draw it.
+ */
+function BackButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <BubblePressable
       onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={320}
-      onPressIn={press.onPressIn}
-      onPressOut={press.onPressOut}
-      hitSlop={6}
       radius="pill"
+      hitSlop={{ top: 4, bottom: 4 }}
       accessibilityRole="button"
-      accessibilityState={active != null ? { selected: active } : undefined}
       accessibilityLabel={label}
-      style={{ height: CIRCLE, width: CIRCLE, borderRadius: radius.pill }}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: touchMin,
+          marginLeft: -10,
+          paddingLeft: 6,
+          paddingRight: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 4,
+          borderRadius: 9999,
+        },
+      ]}
     >
-      <Animated.View style={[GHOST, active ? { borderColor: palette.acc } : null, press.style]}>
-        <SpecularEdge color="rgba(236,241,238,0.10)" radius={radius.pill} />
-        {children}
-      </Animated.View>
+      <Icon name="chevron-left" size={22} color={palette.inkSoft} />
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={[PILL_TEXT, { fontSize: 15, color: palette.inkSoft }]}
+      >
+        {label}
+      </Text>
+    </BubblePressable>
+  );
+}
+
+const PILL_TEXT: TextStyle = { fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 20 };
+
+/**
+ * A labelled pill for a header's corner — shared with `SectionTopBar`.
+ *
+ *   outline  a pushed screen's `More`: transparent, an 18% ink edge
+ *   fill     a root's `History`: a soft ink fill, no edge
+ *   accent   the theme's tint and `acc` text — `Ask AI` and nothing else
+ *
+ * 40 drawn and 44 touched, glyph 18, word 14 px.
+ */
+export function HeaderPill({
+  action,
+  variant,
+}: {
+  action: HeaderAction;
+  variant: 'outline' | 'fill' | 'accent';
+}) {
+  const accent = variant === 'accent';
+  const color = accent ? palette.acc : variant === 'fill' ? palette.ink : palette.inkSoft;
+  const glyph = accent ? palette.acc : palette.inkSoft;
+  return (
+    <BubblePressable
+      onPress={action.onPress}
+      radius="pill"
+      hitSlop={{ top: 2, bottom: 2 }}
+      accessibilityRole="button"
+      accessibilityLabel={action.accessibilityLabel ?? action.label}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: 40,
+          paddingLeft: action.icon ? 12 : 14,
+          paddingRight: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          borderRadius: 9999,
+        },
+        variant === 'outline'
+          ? { borderWidth: 1, borderColor: soft.outline }
+          : accent
+            ? { backgroundColor: tint(0.14) }
+            : { backgroundColor: soft.fillStrong },
+      ]}
+    >
+      {action.icon ? <Icon name={action.icon} size={18} color={glyph} /> : null}
+      <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[PILL_TEXT, { color }]}>
+        {action.label}
+      </Text>
     </BubblePressable>
   );
 }

@@ -63,22 +63,15 @@ describe('a wall-clock time', () => {
   });
 });
 
-describe('the Russian dates', () => {
-  // Two tables on purpose: a heading names the month, a date declines it.
-  it('names a month for a heading and declines it for a date', () => {
-    expect(formatMonth(2026, 8, 'ru')).toBe('Сентябрь 2026');
-    expect(formatLongDay('2026-09-12', 'ru')).toBe('12 сентября 2026');
-  });
-
-  it('leaves English exactly as it was', () => {
+describe('month headings and long dates', () => {
+  it('reads the same as it always has', () => {
     expect(formatMonth(2026, 8)).toBe('September 2026');
     expect(formatLongDay('2026-09-12')).toBe('12 September 2026');
   });
 });
 
 describe('the chart axis date', () => {
-  it('is the short month, upper-cased, genitive in Russian', () => {
+  it('is the short month, upper-cased', () => {
     expect(formatChartDate('2026-08-08T10:00:00.000Z')).toBe('8 AUG');
-    expect(formatChartDate('2026-09-12T10:00:00.000Z', 'ru')).toBe('12 СЕНТЯБРЯ');
   });
 });

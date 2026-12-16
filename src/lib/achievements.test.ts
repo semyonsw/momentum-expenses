@@ -12,7 +12,7 @@ import {
   type LogsInput,
 } from './achievements';
 import { shiftDay } from './days';
-import { t, translatedKeys } from './i18n';
+
 import type { Amount, MoneyAccount } from './money';
 
 /**
@@ -63,14 +63,6 @@ describe('the badge list', () => {
   it('has nine badges, with unique ids', () => {
     expect(BADGES.length).toBe(9);
     expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
-  });
-
-  it('every title and description is in Russian too', () => {
-    const keys = new Set(translatedKeys());
-    for (const def of BADGES) {
-      expect(keys.has(def.title), def.title).toBe(true);
-      expect(keys.has(def.what), def.what).toBe(true);
-    }
   });
 
   it('nothing is earned on an empty phone, and nothing reads below zero', () => {
@@ -234,6 +226,5 @@ describe('words', () => {
   it('an earned badge names its day', () => {
     const b = badge({ ...EMPTY, amounts: [amount('2026-09-14')] }, 'amounts1');
     expect(describeEarned(b, 'en')).toBe('Earned 14 September 2026');
-    expect(describeEarned(b, 'ru')).toBe(t('Earned {date}', 'ru', { date: '14 сентября 2026' }));
   });
 });

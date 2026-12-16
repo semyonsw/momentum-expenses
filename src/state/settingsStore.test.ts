@@ -199,55 +199,41 @@ describe('the expenses settings', () => {
   });
 });
 
-describe('the language', () => {
-  it('ships in Russian and falls back to it for anything unreadable', () => {
-    expect(DEFAULT_SETTINGS.language).toBe('ru');
+describe('the language (3.1: English only)', () => {
+  /*
+   * 3.0.x shipped in Russian and wrote `language: 'ru'` into most blobs and
+   * backups. That value must hydrate without a complaint and simply mean English
+   * — a blob that failed validation here would open the app on defaults.
+   */
+  it('reads every stored language, Russian included, as English', () => {
+    expect(DEFAULT_SETTINGS.language).toBe('en');
+    expect(sanitizeSettings({ language: 'ru' } as unknown as Partial<Settings>).language).toBe(
+      'en',
+    );
     expect(sanitizeSettings({ language: 'en' }).language).toBe('en');
     expect(sanitizeSettings({ language: 'fr' } as unknown as Partial<Settings>).language).toBe(
-      'ru',
+      'en',
     );
-    expect(sanitizeSettings({}).language).toBe('ru');
+    expect(sanitizeSettings({}).language).toBe('en');
   });
 
-  /*
-   * `languageChosen` is what stops the first-launch picker asking twice, and it
-   * has to be false for somebody upgrading from a build that never asked — they
-   * were not asked either, so the question is still open for them.
-   */
-  it('treats an unanswered language as unanswered, however it arrives', () => {
-    expect(DEFAULT_SETTINGS.languageChosen).toBe(false);
+  it('keeps everything else in a 3.0.x Russian blob', () => {
+    const old = sanitizeSettings({
+      language: 'ru',
+      languageChosen: true,
+      currencyCode: 'USD',
+    } as unknown as Partial<Settings>);
+    expect(old).toMatchObject({ language: 'en', languageChosen: true, currencyCode: 'USD' });
+  });
+
+  // Carried, not dropped: a rollback to 3.0.x must not ask its question again.
+  it('carries the old first-launch flag through, and through a reset', () => {
     expect(sanitizeSettings({}).languageChosen).toBe(false);
-    // A build before the picker stored a language and no flag. Still unanswered.
-    expect(sanitizeSettings({ language: 'ru' }).languageChosen).toBe(false);
     expect(sanitizeSettings({ languageChosen: true }).languageChosen).toBe(true);
-  });
-
-  it('counts any write of the language as the answer', () => {
-    useSettings.setState({ language: 'ru', languageChosen: false });
-    // The РУ / EN toggle in Settings goes through this too — somebody who used
-    // it has plainly chosen, and must not meet the picker on the next launch.
-    useSettings.getState().setLanguage('en');
-    expect(useSettings.getState()).toMatchObject({ language: 'en', languageChosen: true });
-  });
-
-  /*
-   * A reset that defaulted these would flip the app to Russian under somebody
-   * who pressed an English button, and then drop them onto the first-launch
-   * picker mid-session. Same carve-out as the backup folder.
-   */
-  it('keeps the language, and the answer, across a reset to defaults', () => {
-    useSettings.setState({ language: 'en', languageChosen: true, currencyCode: 'USD' });
+    useSettings.setState({ languageChosen: true, currencyCode: 'USD' });
     useSettings.getState().resetToDefaults();
-    expect(useSettings.getState()).toMatchObject({ language: 'en', languageChosen: true });
-    // And it really did reset the things it is for.
-    expect(useSettings.getState().currencyCode).toBe(DEFAULT_SETTINGS.currencyCode);
-  });
-
-  // Even picking the language it already shows: the tap is still an answer.
-  it('counts choosing the default as the answer', () => {
-    useSettings.setState({ language: 'ru', languageChosen: false });
-    useSettings.getState().setLanguage('ru');
     expect(useSettings.getState().languageChosen).toBe(true);
+    expect(useSettings.getState().currencyCode).toBe(DEFAULT_SETTINGS.currencyCode);
   });
 });
 

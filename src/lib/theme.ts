@@ -243,6 +243,12 @@ export const ON_ACC_LIGHT = '#FFFFFF';
  * ≥ 4.5:1 on `surfaceAlt`, the lightest thing text sits on, while staying a clear
  * step below `inkMuted` so the three inks remain three. `global.css` repeats
  * these as channels, and a test holds the two spellings together.
+ *
+ * 3.1 (the redesign): `inkMuted` went from #8A968F to #A3ADA7. The old pair was
+ * 1.2:1 apart, so "secondary" and "hint" were the same grey to the eye and the
+ * distinction the scale exists for was not on screen. `inkSoft` (#C3CCC7) is new
+ * and sits between ink and muted: the label of a secondary button, a chip, the
+ * Back control — text you can act on that should not compete with the content.
  */
 export const NEUTRALS = {
   bg: '#060807',
@@ -250,7 +256,8 @@ export const NEUTRALS = {
   surfaceAlt: '#141A18',
   hairline: '#1E2523',
   ink: '#ECF1EE',
-  inkMuted: '#8A968F',
+  inkSoft: '#C3CCC7',
+  inkMuted: '#A3ADA7',
   inkFaint: '#7D8882',
 } as const;
 

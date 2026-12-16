@@ -233,7 +233,6 @@ describe('words', () => {
     expect(describeSchedule({ kind: 'monthly', day: 22 })).toBe('Monthly on the 22nd');
     expect(describeSchedule({ kind: 'weekly', weekday: 0 })).toBe('Weekly on Monday');
     expect(describeSchedule({ kind: 'yearly', month: 2, day: 3 })).toBe('Yearly on 3 March');
-    expect(describeSchedule({ kind: 'monthly', day: 5 }, 'ru')).toBe('Ежемесячно, 5-го');
     expect([1, 2, 3, 4, 11, 12, 13, 21, 31].map(ordinal)).toEqual([
       '1st',
       '2nd',

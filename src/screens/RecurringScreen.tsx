@@ -79,7 +79,7 @@ export function RecurringScreen({ onBack }: { onBack: () => void }) {
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader kicker={t('Recurring payments')} onBack={onBack} />
+      <ScreenHeader title={t('Recurring payments')} onBack={onBack} />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 40 }}

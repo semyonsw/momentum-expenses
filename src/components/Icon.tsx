@@ -121,7 +121,16 @@ export type IconName =
   /** ⋮⋮ — the reorder grip, the visible twin of a drag-to-reorder hold. */
   | 'grip'
   /** A wallet: the Finance top bar's "Accounts". */
-  | 'accounts';
+  | 'accounts'
+  /*
+   * 3.1's nav bar, drawn from the mockups' own paths so the bar's three marks
+   * are one family: `wallet` for Finance, `settings` a gear of eight rays round
+   * a hub. The ↑ / ⇄ pair are the Finance quick actions (Income, Transfer).
+   */
+  | 'wallet'
+  | 'settings'
+  | 'arrow-up'
+  | 'transfer';
 
 interface IconProps {
   name: IconName;
@@ -161,6 +170,10 @@ const STROKE: Record<IconName, number> = {
   calendar: 2,
   grip: 2,
   accounts: 2,
+  wallet: 1.9,
+  settings: 1.9,
+  'arrow-up': 2,
+  transfer: 2,
 };
 
 /**
@@ -218,6 +231,17 @@ const PATHS: Record<IconName, string[]> = {
     'M4 7.5v10a2 2 0 002 2h14v-11H6a2 2 0 01-2-2z',
     'M16.5 14h.01',
   ],
+  wallet: [
+    'M6 6h12a3 3 0 013 3v7a3 3 0 01-3 3H6a3 3 0 01-3-3V9a3 3 0 013-3z',
+    'M16 12.5h2',
+    'M6 6V5a2 2 0 012-2h9',
+  ],
+  settings: [
+    'M12 9a3 3 0 100 6 3 3 0 000-6z',
+    'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+  ],
+  'arrow-up': ['M12 19V5M6 11l6-6 6 6'],
+  transfer: ['M4 8h14l-3-3M20 16H6l3 3'],
   check: ['M20 6L9 17l-5-5'],
   plus: ['M12 5v14M5 12h14'],
   minus: ['M5 12h14'],

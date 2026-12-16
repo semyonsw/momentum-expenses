@@ -14,7 +14,7 @@
  *   Segmented   a 52-high track of equal segments under one sliding lit pane
  *   SelectChip  a 36-high pill that is on or off, for sets of options
  *   Toggle      52 × 32, the only switch in the app
- *   PrimaryButton — 56 high, full width: gradient, ghost, or danger
+ *   (PrimaryButton, TextButton — now in `buttons.tsx`, re-exported here)
  *
  * These exist so a new screen is a composition rather than a new set of
  * spacing decisions. Every value here is from the design; none of them are
@@ -33,7 +33,7 @@
  * control here.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Pressable';
@@ -41,7 +41,6 @@ import { useRevealOnFocus } from './KeyboardAware';
 
 import { useT } from '../hooks/useT';
 import { tap } from '../lib/feedback';
-import { segmentFontSize } from '../lib/stepperFont';
 import { TOUCH_MIN_WORKOUT, slopInsets } from '../lib/hitTarget';
 import { useMotionScale } from '../hooks/useMotionScale';
 import {
@@ -58,7 +57,6 @@ import { BubblePressable } from './bubbles';
 import { Icon } from './Icon';
 import { pressedStyle } from './motion';
 import { FADE_ON, RunningText } from './RunningText';
-import { SlidingThumb } from './SlidingThumb';
 
 /* ------------------------------------------------------------------ */
 /* Structure                                                           */
@@ -692,97 +690,11 @@ export function NumericWell({
 /* Controls                                                            */
 /* ------------------------------------------------------------------ */
 
-/**
- * Segmented control. Two to four options, equal width, and ONE lit pane under
- * the chosen one that slides between them (`SlidingThumb`) — the v3 "Repeats"
- * control, which every segmented choice in the app now is.
- *
- * Lit rather than filled: a `c2` fill with text on it needs `onAcc`, and on the
- * light themes (Aurora, Fintech Lime) that is near-black text on a bright slab
- * sitting in a dark sheet — the loudest thing on the screen for what is only a
- * setting. A tinted pane with the label in `acc` says "this one" at the same
- * volume as every other lit surface.
+/*
+ * `Segmented` moved to `ui.tsx` in 3.1 (the chosen option is a filled light pill
+ * now, not a tinted one). Same props; re-exported for the callers not yet redone.
  */
-export function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  accessibilityLabel,
-}: {
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-  accessibilityLabel: string;
-}) {
-  const [width, setWidth] = useState(0);
-  const index = options.findIndex((option) => option.value === value);
-  /* The track's padding (4 each side) and each cell's own `px-xs`. */
-  const cellWidth = width > 0 ? (width - 8) / options.length - 8 : 0;
-  return (
-    <View
-      accessibilityRole="tablist"
-      accessibilityLabel={accessibilityLabel}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width - 2)}
-      style={{
-        flexDirection: 'row',
-        padding: 4,
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: 'rgba(236,241,238,0.05)',
-        backgroundColor: glass.sunken,
-      }}
-    >
-      <SlidingThumb
-        index={index < 0 ? null : index}
-        count={options.length}
-        trackWidth={width}
-        duration={380}
-        bezier={SEGMENT_CURVE}
-        style={{
-          borderRadius: 14,
-          borderWidth: 1,
-          backgroundColor: tint(0.16),
-          borderColor: tint(0.34),
-        }}
-      />
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <BubblePressable
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            radius={14}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            accessibilityLabel={option.label}
-            style={pressedStyle}
-            className="h-[42px] flex-1 items-center justify-center rounded-[14px] px-xs"
-          >
-            <Text
-              /* A segment is a fixed-height cell in a fixed-width row, and the
-                 labels are translated — `Выбрать дни` is half again the width
-                 of `Pick days`. Wrapping would push the control past 42 and
-                 break the row it sits in, so it shrinks a little, then clips.
-                 The size comes from the label, not `adjustsFontSizeToFit` —
-                 see `lib/stepperFont.segmentFontSize`. */
-              numberOfLines={1}
-              style={{
-                fontSize: segmentFontSize(option.label, cellWidth),
-                fontWeight: '600',
-                color: selected ? palette.acc : palette.inkMuted,
-              }}
-            >
-              {option.label}
-            </Text>
-          </BubblePressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** `(.34,1.3,.64,1)` — the thumb's landing, from the design's `schedThumb`. */
-const SEGMENT_CURVE = [0.34, 1.3, 0.64, 1] as const;
+export { Segmented } from './ui';
 
 /**
  * A chip that is on or off.
@@ -944,125 +856,12 @@ export function Toggle({
   );
 }
 
-/** The design's ghost pill: a wash of ink on a slightly stronger edge. */
-const GHOST_FILL = 'rgba(236,241,238,0.07)';
-const GHOST_EDGE = 'rgba(236,241,238,0.10)';
-
-/**
- * 56-high full-width pill.
- *
- *   primary  the theme gradient (135deg c1 → c2 55% → c3), text in `onAcc`
- *   ghost    ink wash on a 10% edge, ink text
- *   danger   a coral OUTLINE on a coral wash, coral text — the destructive
- *            answer of a danger confirm, and nothing else. Outlined, not
- *            filled: the safe answer beside it is the filled one (U19)
- *
- * `onAcc` rather than ink on the gradient is load-bearing: the light themes
- * put a near-white c2 under the label, and ink on it vanished.
+/*
+ * `PrimaryButton`, `TextButton` and `GradientFill` moved to `buttons.tsx` in 3.1,
+ * with `SecondaryButton` and `DangerTextButton` beside them. Re-exported here so
+ * the screens and sheets not yet redone keep importing them from where they did.
  */
-export function PrimaryButton({
-  label,
-  onPress,
-  variant = 'primary',
-}: {
-  label: string;
-  onPress: () => void;
-  variant?: 'primary' | 'ghost' | 'danger';
-}) {
-  const primary = variant === 'primary';
-  const isDanger = variant === 'danger';
-  const textColor = primary ? palette.onAcc : isDanger ? danger : palette.ink;
-  return (
-    <BubblePressable
-      onPress={onPress}
-      radius="pill"
-      // On a filled pill the accent ring is invisible; the fill's own text
-      // colour is the one that can be seen leaving.
-      bubbleColor={primary || isDanger ? textColor : palette.greenBright}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={(state) => [
-        pressedStyle(state),
-        primary
-          ? null
-          : isDanger
-            ? { backgroundColor: dangerTint.wash, borderColor: dangerTint.outline, borderWidth: 1 }
-            : { backgroundColor: GHOST_FILL, borderColor: GHOST_EDGE, borderWidth: 1 },
-      ]}
-      className="h-row items-center justify-center rounded-pill px-lg"
-    >
-      {primary ? <GradientFill /> : null}
-      <Text
-        // Same reason as `Segmented`: the label carries a routine name and a
-        // translation, and this button is a fixed 56 high.
-        numberOfLines={1}
-        style={{ color: textColor, fontSize: 16, fontWeight: '600' }}
-      >
-        {label}
-      </Text>
-    </BubblePressable>
-  );
-}
-
-/**
- * The theme gradient as the background of a pill. Absolutely positioned — the
- * first child of whatever it fills.
- */
-export function GradientFill({ radius = 9999 }: { radius?: number }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        borderRadius: radius,
-        overflow: 'hidden',
-      }}
-    >
-      <LinearGradient {...gradientFill()} style={{ flex: 1 }} />
-    </View>
-  );
-}
-
-/**
- * A 56-high borderless text action. Used for `Delete routine` — no red, no fuss.
- *
- * `green` marks a row that DOES something for you rather than undoing something:
- * `Export data` and `Delete all workout history` sit in the same card at the bottom
- * of Settings, and only one of them should look like the thing to reach for. Same
- * green every other primary action in the app uses; the quiet rows stay ink-muted.
- */
-export function TextButton({
-  label,
-  tone = 'muted',
-  onPress,
-}: {
-  label: string;
-  tone?: 'muted' | 'green';
-  onPress: () => void;
-}) {
-  return (
-    <BubblePressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={pressedStyle}
-      className="h-row items-center justify-center"
-    >
-      <Text
-        className={[
-          'text-label font-medium',
-          tone === 'green' ? 'text-green-bright' : 'text-ink-muted',
-        ].join(' ')}
-      >
-        {label}
-      </Text>
-    </BubblePressable>
-  );
-}
+export { GradientFill, PrimaryButton, TextButton } from './buttons';
 
 /**
  * THE ONE WAY INTO A DESTRUCTIVE CONFIRM (U19): muted text at the foot of the

@@ -83,7 +83,6 @@ describe('folderLabel', () => {
 
   it('says "the folder you picked" when nothing is left to show', () => {
     expect(folderLabel('content://x/tree/primary%3A')).toBe('the folder you picked');
-    expect(folderLabel('content://x/tree/primary%3A', 'ru')).toBe('выбранная папка');
   });
 
   it('survives a URI that is not valid percent-encoding', () => {
@@ -228,8 +227,8 @@ describe('saveCsvFile', () => {
   it('throws a translated sentence when there is no writable app folder either', async () => {
     native.platform.OS = 'ios';
     native.fs.documentDirectory = null;
-    await expect(saveCsvFile('b', 'a', 'ru')).rejects.toThrow(
-      'На этом устройстве нет папки для записи.',
+    await expect(saveCsvFile('b', 'a', 'en')).rejects.toThrow(
+      'This device has no writable app folder.',
     );
   });
 

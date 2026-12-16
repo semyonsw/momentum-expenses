@@ -66,7 +66,7 @@ export function AchievementsScreen({ onBack }: { onBack: () => void }) {
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader kicker={t('Badges')} onBack={onBack} />
+      <ScreenHeader title={t('Badges')} onBack={onBack} />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 40 }}

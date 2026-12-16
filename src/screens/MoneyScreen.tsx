@@ -99,9 +99,11 @@
  * two live subsections to move between. The `Transfer` tile a transfer creates
  * opens the same thing on a tap.
  *
- * ── THE ROUND + OPENS ON FOOD ─────────────────────────────────────────────
+ * ── THE NAV BAR'S `Add` OPENS ON FOOD ─────────────────────────────────────
  *
- * The floating action has no tile under it, so it has to guess, and the guess
+ * (It was a round + floating over this screen until 3.1; it is the raised `Add`
+ * in the nav bar now, and `AppShell` resolves it with `quickAddTarget`.)
+ * It has no tile under it, so it has to guess, and the guess
  * that is right most often is the category you buy something in every day
  * (`lib/quickCategory.ts`). A null would open the keypad on whichever category
  * happens to be first, which is right for nobody on purpose.
@@ -190,7 +192,6 @@ import { ConfirmSheet } from '../components/ConfirmSheet';
 import { BubblePressable } from '../components/bubbles';
 import { Icon } from '../components/Icon';
 import {
-  FloatingAction,
   GlassSurface,
   type ToastAction,
   Lamps,
@@ -225,7 +226,6 @@ import { describeForecast, monthEndForecast } from '../lib/forecast';
 import { budgetStatus, tileBudgetLine, visibleBudgets, type BudgetStatus } from '../lib/budgets';
 import { canArchiveAccount } from '../lib/discoverability';
 import { TOUCH_MIN } from '../lib/hitTarget';
-import { quickCategoryId } from '../lib/quickCategory';
 import { tap } from '../lib/feedback';
 import { useLanguage, useT } from '../hooks/useT';
 import {
@@ -526,13 +526,7 @@ export function MoneyScreen({
   /* The bubble, and the balance card stepping back while it is up. */
   // Finance's own line: 240 is where the balance card has left the top bar, and
   // the 40 below it is the hysteresis every bubble keeps.
-  const {
-    visible: bubbleUp,
-    fabHidden,
-    onScroll,
-    scrollRef,
-    scrollToTop,
-  } = useBubbleOnScroll(240, 200);
+  const { visible: bubbleUp, onScroll, scrollRef, scrollToTop } = useBubbleOnScroll(240, 200);
   const heroRecede = useHeroRecede(bubbleUp);
   /* Every live account's balance, for the bubble — one pill each, never a sum. */
   const bubbleAccounts = useMemo(
@@ -558,22 +552,14 @@ export function MoneyScreen({
            1st". See `lib/money.ts`. */
         onOpenHistory={() => onOpenHistory(account.id, onDay)}
         historyLabel={t('Finance history')}
+        /* 3.1: labelled pills, and only two fit beside the title. The AI coach
+           keeps its card under the hero (`AiEntryCard`) as its way in. */
         actions={[
-          {
-            key: 'ai',
-            icon: 'sparkle',
-            label: t('Open the AI coach'),
-            caption: t('AI coach'),
-            lit: aiReady,
-            onPress: () => onOpenAi(),
-          },
           /* Every account, each opening its own sheet (redesign #9) — the
              chips only ever showed the live ones' names. */
           {
             key: 'accounts',
-            icon: 'accounts',
             label: t('Accounts'),
-            caption: t('Accounts'),
             onPress: () => setListingAccounts(true),
           },
         ]}
@@ -882,21 +868,8 @@ export function MoneyScreen({
         onTop={scrollToTop}
       />
 
-      {/* Round, and it opens on Food — see the header. */}
-      <FloatingAction
-        round
-        hidden={fabHidden}
-        label={direction === 'expense' ? t('Add expense') : t('Add income')}
-        icon="plus"
-        onPress={() =>
-          onAddAmount(
-            quickCategoryId(categoriesFor(categories, direction, { pickable: true })),
-            account.id,
-            direction,
-            onDay,
-          )
-        }
-      />
+      {/* 3.1: no floating `+` here any more. The nav bar's raised `Add` opens the
+          keypad exactly where it did — `AppShell.openAdd`, `quickAddTarget`. */}
 
       {picking ? (
         <Sheet title={t('Time interval')} onDismiss={() => setPicking(false)}>

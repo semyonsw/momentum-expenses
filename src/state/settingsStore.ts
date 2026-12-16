@@ -42,23 +42,18 @@ export interface Settings {
   hapticsEnabled: boolean;
 
   /**
-   * Which language the app speaks. Russian by default — see `lib/i18n.ts`.
-   *
-   * A setting rather than the phone's locale, because the phone's locale is a
-   * fact about the phone and this is a fact about the person holding it: the same
-   * device is handed to somebody who reads Russian and somebody who does not, and
-   * the toggle in the corner of Settings is one tap either way.
+   * ENGLISH, ALWAYS (3.1 — `lib/i18n.ts`). Kept in the blob under its old name
+   * because 3.0.x wrote it, mostly as `'ru'`, and the store rehydrates TOTAL:
+   * `sanitizeSettings` reads any value here as `'en'`, so an old blob hydrates
+   * cleanly and simply speaks English. Nothing reads it to decide a language;
+   * `hooks/useT.useLanguage` answers `'en'` on its own.
    */
   language: Language;
 
   /**
-   * Whether the language above was CHOSEN, or is just the default sitting there.
-   *
-   * The two are indistinguishable in `language` itself and they mean opposite
-   * things: `ru` because the app ships in Russian is a guess, and `ru` because
-   * somebody picked РУ on the first screen is an answer. Only the guess earns a
-   * question, and the flag is what lets it be asked exactly once — a launch
-   * screen that reappears after it has been answered is worse than never asking.
+   * Whether 3.0.x's first-launch language question was answered. Nothing asks
+   * it any more; the flag is carried through unchanged rather than dropped so a
+   * rollback to 3.0.x does not ask again either.
    */
   languageChosen: boolean;
 
@@ -144,7 +139,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   hapticsEnabled: true,
-  language: 'ru',
+  language: 'en',
   languageChosen: false,
   themeId: DEFAULT_THEME_ID,
   customColors: DEFAULT_CUSTOM_COLORS,
@@ -180,7 +175,7 @@ export const DEFAULT_SETTINGS: Settings = {
  *
  * Every field is named explicitly rather than spread through. This function is
  * also `partialize`, so it is handed the LIVE STORE STATE, which carries the
- * action functions alongside the values: a spread would put `setLanguage` and
+ * action functions alongside the values: a spread would put `setTheme` and
  * friends into the object written to disk. Listing the keys keeps the result
  * exactly `Settings`, and makes a field added to the interface without being
  * sanitized a type error.
@@ -251,15 +246,6 @@ function usableSections(value: unknown): AiSection[] | undefined {
 }
 
 interface SettingsState extends Settings {
-  /**
-   * The one write behind the РУ / EN toggle in the corner of Settings, and
-   * behind the first-launch picker.
-   *
-   * Writing a language ALWAYS answers the question, whichever control did it:
-   * somebody who reaches the toggle in Settings has plainly made a choice, and
-   * asking them again on the next launch would be the app not listening.
-   */
-  setLanguage: (language: Language) => void;
   /** Wear a preset. */
   setTheme: (themeId: ThemeId) => void;
   /** Change one of Custom's three dots — which also SELECTS Custom. */
@@ -311,8 +297,6 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set, get) => ({
       ...DEFAULT_SETTINGS,
-
-      setLanguage: (language) => set({ language: usableLanguage(language), languageChosen: true }),
 
       setTheme: (themeId) => set({ themeId: usableThemeId(themeId) }),
 
@@ -368,15 +352,11 @@ export const useSettings = create<SettingsState>()(
          * is not about a folder permission the user would then have to grant
          * again.
          *
-         * THE LANGUAGE IS THE SAME KIND OF EXCEPTION, and it is the sharpest one.
-         * Defaulting it would flip the app to Russian under somebody who just
-         * pressed a button in English — and defaulting `languageChosen` with it
-         * would drop them onto the first-launch picker, which is a launch screen
-         * arriving in the middle of a session. The РУ / EN toggle is right there.
+         * `languageChosen` is carried for the same reason it is kept at all: a
+         * rollback to 3.0.x must not meet its first-launch question again.
          */
         set({
           ...DEFAULT_SETTINGS,
-          language: get().language,
           languageChosen: get().languageChosen,
           // Appearance is not a section default either.
           themeId: get().themeId,

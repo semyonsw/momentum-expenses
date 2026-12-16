@@ -153,7 +153,7 @@ export function CategoryDetailScreen({
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader kicker={t('Finance')} onBack={leave} bordered={false} />
+      <ScreenHeader title={category.name} onBack={leave} />
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
@@ -161,7 +161,6 @@ export function CategoryDetailScreen({
         contentContainerStyle={{ paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="mx-lg mt-sm text-title font-semibold text-ink">{category.name}</Text>
         <Text className="mx-lg mt-xs text-label text-ink-muted">
           {account.glyph} {account.name} · {describeInterval(interval, anchor, lang)} ·{' '}
           <Text className="tabular-nums text-green-bright">

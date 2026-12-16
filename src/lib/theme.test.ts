@@ -124,7 +124,12 @@ describe('text contrast', () => {
     surface: NEUTRALS.surface,
     surfaceAlt: NEUTRALS.surfaceAlt,
   };
-  const inks = { ink: NEUTRALS.ink, inkMuted: NEUTRALS.inkMuted, inkFaint: NEUTRALS.inkFaint };
+  const inks = {
+    ink: NEUTRALS.ink,
+    inkSoft: NEUTRALS.inkSoft,
+    inkMuted: NEUTRALS.inkMuted,
+    inkFaint: NEUTRALS.inkFaint,
+  };
 
   it('computes the WCAG ratio', () => {
     expect(contrastRatio('#FFFFFF', '#000000')).toBeCloseTo(21, 5);
@@ -141,8 +146,11 @@ describe('text contrast', () => {
   }
 
   it('keeps the three inks three distinct steps, brightest first', () => {
-    expect(luminance(NEUTRALS.ink)).toBeGreaterThan(luminance(NEUTRALS.inkMuted));
+    expect(luminance(NEUTRALS.ink)).toBeGreaterThan(luminance(NEUTRALS.inkSoft));
+    expect(luminance(NEUTRALS.inkSoft)).toBeGreaterThan(luminance(NEUTRALS.inkMuted));
     expect(luminance(NEUTRALS.inkMuted)).toBeGreaterThan(luminance(NEUTRALS.inkFaint));
+    // 3.1: muted and faint were 1.2:1 apart and read as one grey. Hold them apart.
+    expect(contrastRatio(NEUTRALS.inkMuted, NEUTRALS.inkFaint)).toBeGreaterThanOrEqual(1.4);
   });
 
   it('holds the accent text of every built-in theme to the same floor', () => {
@@ -163,6 +171,7 @@ describe('text contrast', () => {
       '--surface-alt': NEUTRALS.surfaceAlt,
       '--hairline': NEUTRALS.hairline,
       '--ink': NEUTRALS.ink,
+      '--ink-soft': NEUTRALS.inkSoft,
       '--ink-muted': NEUTRALS.inkMuted,
       '--ink-faint': NEUTRALS.inkFaint,
     };
@@ -261,6 +270,9 @@ describe('font scaling', () => {
     'screens/HomeScreen.tsx',
     'screens/LandingScreen.tsx',
     'screens/TasksScreen.tsx',
+    // 3.1: a category's EMOJI inside a fixed 40 dp `IconTile` (and a `Chip`). A
+    // picture, not text — grown with the font scale it spills out of its tile.
+    'components/ui.tsx',
   ]);
 
   it('turns scaling off only on the measured focal numerals', () => {

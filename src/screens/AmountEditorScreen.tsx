@@ -510,7 +510,7 @@ export function AmountEditorScreen({
           header. Wrapped, not passed: `onBack` takes a `saved` flag and a press
           would hand it a gesture event, which is truthy. */}
       <ScreenHeader
-        kicker={amount ? t('Edit {noun}', { noun }) : t('New {noun}', { noun })}
+        title={amount ? t('Edit {noun}', { noun }) : t('New {noun}', { noun })}
         subtitle={subline}
         onBack={() => onBack()}
         bordered={false}

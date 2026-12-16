@@ -146,7 +146,7 @@ describe('files from Momentum', () => {
   });
 
   it('a file with no money is refused by applyBackup too, before the settings change', () => {
-    useSettings.getState().setLanguage('en');
+    useSettings.setState({ language: 'en' });
     const tasksOnly = { settings: { currencyCode: 'XXX' }, tasks: { tasks: [], log: {} } };
     expect(() => applyBackup(tasksOnly)).toThrow('That file has no expenses in it.');
     expect(useSettings.getState().currencyCode).toBe(DEFAULT_SETTINGS.currencyCode);

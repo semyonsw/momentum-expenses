@@ -386,7 +386,7 @@ export function ordinal(n: number): string {
 export function describeSchedule(schedule: RecurringSchedule, lang: Language = 'en'): string {
   if (schedule.kind === 'weekly') {
     const name = weekdayNames(lang)[schedule.weekday];
-    return t('Weekly on {weekday}', lang, { weekday: lang === 'ru' ? name.toLowerCase() : name });
+    return t('Weekly on {weekday}', lang, { weekday: name });
   }
   if (schedule.kind === 'yearly') {
     // A leap-year date, so 29 February can be named; it falls on the 28th otherwise.
@@ -396,9 +396,7 @@ export function describeSchedule(schedule: RecurringSchedule, lang: Language = '
     );
     return t('Yearly on {date}', lang, { date });
   }
-  return lang === 'ru'
-    ? t('Monthly on the {day}', lang, { day: `${schedule.day}-го` })
-    : t('Monthly on the {day}', lang, { day: ordinal(schedule.day) });
+  return t('Monthly on the {day}', lang, { day: ordinal(schedule.day) });
 }
 
 /** The skip button: `Skip this month` / `Skip this week` / `Skip this year`. */
@@ -419,7 +417,7 @@ export function countsFor(
     / \d+$/,
     '',
   );
-  return t('counts for {month}', lang, { month: lang === 'ru' ? month.toLowerCase() : month });
+  return t('counts for {month}', lang, { month });
 }
 
 /** `Due today`, or `Due 5 Oct` for one the user is catching up on. */

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { logFacts, type LogsInput } from './achievements';
 import { shiftDay } from './days';
-import { translatedKeys } from './i18n';
 import type { Amount } from './money';
 import {
   describeNextLevel,
@@ -39,11 +38,10 @@ const amount = (day: string, over: Partial<Amount> = {}): Amount => {
 };
 
 describe('the weights table', () => {
-  it('is all positive, and every label is in Russian too', () => {
-    const keys = new Set(translatedKeys());
+  it('is all positive, and every weight has a label', () => {
     for (const w of XP_WEIGHTS) {
       expect(w.xp).toBeGreaterThan(0);
-      expect(keys.has(w.label), w.label).toBe(true);
+      expect(w.label.trim()).not.toBe('');
     }
   });
 });
@@ -114,6 +112,5 @@ describe('the level curve', () => {
 
   it('says what it is counting toward', () => {
     expect(describeNextLevel(levelProgress(1920), 'en')).toBe('of 2,100 XP to level 7');
-    expect(describeNextLevel(levelProgress(1920), 'ru')).toContain('7');
   });
 });

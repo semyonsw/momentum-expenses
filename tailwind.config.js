@@ -1,14 +1,23 @@
 /**
  * Tailwind / NativeWind configuration.
  *
- * The scale is deliberately amputated: no default colour palette, five radii,
- * five spacing steps, five type sizes. A design system you cannot deviate from
+ * The scale is deliberately amputated: no default colour palette, a handful of
+ * radii, spacing steps and type sizes. A design system you cannot deviate from
  * is what keeps a minimal app minimal six months in.
  *
- * Colour is near-black + one green scale. There is no second hue: no red for
- * destructive, no amber for warnings, no category chips. Green-on-black TEXT
- * is always `green-bright` (`green` fails contrast at small sizes); text on a
- * `green` fill is always `ink` at 600.
+ * Colour is near-black, four inks, the theme's three stops, and ONE fixed second
+ * hue: `coral`, for a budget past 100% and the destructive confirm. Accent TEXT
+ * on black is always `acc` (`green-bright` is its old name); text on a gradient
+ * or `c2` fill is always `on-acc`.
+ *
+ * ── 3.1: TWO FACES ──────────────────────────────────────────────────────────
+ *
+ * Inter for the interface, Manrope for numbers and page titles — loaded in
+ * `App.tsx`, which holds the first screen back until they are in. On Android a
+ * bundled font is a FAMILY PER WEIGHT: `fontWeight: '600'` on `Inter_400Regular`
+ * does not pick a 600 cut, it asks the OS to fake one. So the weight is in the
+ * class name (`font-ui-semibold`), and a weighted family must NOT be combined with
+ * `font-semibold` / `font-bold` — that stacks a synthetic bold on a real one.
  */
 
 /** @type {import('tailwindcss').Config} */
@@ -25,8 +34,12 @@ module.exports = {
       'surface-alt': 'rgb(var(--surface-alt) / <alpha-value>)',
       hairline: 'rgb(var(--hairline) / <alpha-value>)',
       ink: 'rgb(var(--ink) / <alpha-value>)',
+      // 3.1: between ink and muted — a secondary button's label, a chip, Back.
+      'ink-soft': 'rgb(var(--ink-soft) / <alpha-value>)',
       'ink-muted': 'rgb(var(--ink-muted) / <alpha-value>)',
       'ink-faint': 'rgb(var(--ink-faint) / <alpha-value>)',
+      // Over budget and the destructive confirm. Fixed, never themed.
+      coral: 'rgb(var(--coral) / <alpha-value>)',
       'green-wash': 'rgb(var(--green-wash) / <alpha-value>)',
       'green-dim': 'rgb(var(--green-dim) / <alpha-value>)',
       green: 'rgb(var(--green) / <alpha-value>)',
@@ -40,73 +53,57 @@ module.exports = {
       c2: 'rgb(var(--c2) / <alpha-value>)',
       c3: 'rgb(var(--c3) / <alpha-value>)',
     },
-    // THE RADIUS SCALE is the design board's (tiles 16–17, decision 3): 18 a
-    // row or tile, 20 a card, 22 a sheet, 24 a hero, each 2 apart so a container
-    // reads as one at its corner — a card's corner equal to the row inside it is
-    // how nesting stops reading. Below that sit `cell` and `surface` (14), the
-    // well or set row INSIDE a row; the design keeps set rows at 14 on purpose.
-    //
-    // Only the steps a className needs are here. Cards (20) and heroes (24) are
-    // glass panes, and their corners live in `radius` in `theme/tokens.ts` as
-    // NUMBERS, because a native backdrop has to be told its corner in `style` —
-    // NativeWind's transform does not reach a native component — and a second
-    // spelling of the same step is a second thing to keep in sync for nobody.
+    // THE RADIUS SCALE, 3.1: three corners do almost all the work — 14 for
+    // anything INSIDE a card (an icon tile, a well, a keypad key), 20 for a card,
+    // and the pill for every button and chip. `card` was 18 here and 20 in
+    // `theme/tokens.ts`; one number now, in both spellings. `cell` and `sheet`
+    // stay for the calendar square and the bottom sheet.
     borderRadius: {
       none: '0',
-      cell: '10px', // a calendar square, a keypad key
-      surface: '14px', // wells, set rows, inline editors — inside a row or card
-      card: '18px', // a row or tile with its own contents — category tiles, task rows
-      sheet: '22px', // a bottom sheet, the balance panel
+      cell: '10px', // a calendar square
+      inner: '14px', // an icon tile, a well, a keypad key — inside a card
+      surface: '14px', // the old name of `inner`, kept for the screens not yet redone
+      card: '20px', // a card
+      sheet: '22px', // a bottom sheet
       pill: '9999px',
     },
+    // THE FACES — see the file header. One family per weight, because Android
+    // cannot pick a weight out of a bundled family. `sans` is Inter so a bare
+    // `font-sans` is the interface face rather than the platform's.
+    fontFamily: {
+      sans: ['Inter_400Regular'],
+      ui: ['Inter_400Regular'],
+      'ui-medium': ['Inter_500Medium'],
+      'ui-semibold': ['Inter_600SemiBold'],
+      num: ['Manrope_600SemiBold'],
+      'num-bold': ['Manrope_700Bold'],
+      'num-extrabold': ['Manrope_800ExtraBold'],
+    },
     fontSize: {
-      // Momentum's +1.5 px: the three small steps grew so the running text and
-      // the kickers read at arm's length on a bench, not just in a hand.
+      // ── THE 3.1 SCALE (the redesign's mockups). New screens use these. ─────
+      // Pair each with its face: `page-title` and the two amounts with
+      // `font-num-bold`; `h2` with `font-ui-semibold`; the rest with `font-ui`
+      // or `font-ui-medium`. `theme/tokens.ts` `typeScale` is the same table as styles.
+      'page-title': ['30px', { lineHeight: '36px', letterSpacing: '-0.6px' }],
+      h2: ['17px', { lineHeight: '22px' }],
+      copy: ['15px', { lineHeight: '20px' }],
+      caption: ['13px', { lineHeight: '18px' }],
+      tiny: ['12.5px', { lineHeight: '16px' }],
+      'amount-hero': ['52px', { lineHeight: '56px', letterSpacing: '-2px' }],
+      amount: ['20px', { lineHeight: '24px' }],
+
+      // ── THE 3.0 SCALE, still read by the screens not yet redone. ──────────
+      // Do not reach for these in new code; they go when their last user does.
+      // `micro` is also the uppercase kicker, hence its tracking.
       micro: ['12.5px', { lineHeight: '16px', letterSpacing: '1.1px' }],
       label: ['14.5px', { lineHeight: '20px' }],
       body: ['17px', { lineHeight: '23px' }],
-      // The one step between label and body: a task's name, a toast.
-      task: ['16.5px', { lineHeight: '22px' }],
       title: ['22px', { lineHeight: '28px', letterSpacing: '-0.4px' }],
-      // The SIXTH size, and it exists for exactly one thing: the numbers of the
-      // set that is up next (`SetRow`). Title is what every other set row reads,
-      // and Display is the timer pill — 40 px of numeral does not fit beside a
-      // ✓ and a ▶. This is the one step between them, so "bigger" is a real
-      // step in the scale rather than a transform nobody else can reuse.
       'title-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.6px' }],
-      // The SEVENTH, and the up-next row's numbers moved onto it: 26 read as
-      // "slightly larger" and the point of that row is that it is findable
-      // without being read. 30 is the largest numeral that still leaves the ✓ and
-      // the ▶ their thumb targets on a 360 dp phone with a five-character weight
-      // in the cell — past it the row starts clipping instead of shouting.
       'title-xl': ['30px', { lineHeight: '36px', letterSpacing: '-0.8px' }],
       display: ['40px', { lineHeight: '44px', letterSpacing: '-1.2px' }],
-      // The EIGHTH, NINTH and TENTH, and all three exist only inside focus mode
-      // (`components/FocusMode.tsx`) — the full-screen sheet where one fact owns
-      // the screen and there is no list, no pill and no header competing with it.
-      //
-      // `focus-work` was the set you are about to do, on ONE line, and 56 was the
-      // largest size its worst line could take: `+120 kg × 12 reps` with its units
-      // at `title` lands at 314 of the 328 dp a 360 dp phone has inside its
-      // gutter. Those numbers are two lines now and their size is measured per
-      // screen (`lib/focusType.ts`), which is what let them grow to the clock's
-      // own 120. This step survives for the one thing left at a fixed 56: the
-      // `Session complete` headline, which is words rather than a number.
-      'focus-work': ['56px', { lineHeight: '60px', letterSpacing: '-1.6px' }],
-      // `focus-clock` is the countdown. `PillClock` keeps 84 on the session
-      // screen, where four controls share the row with it; this is the largest
-      // step that still keeps `10:00` inside the same 328 dp at weight 600.
-      'focus-clock': ['120px', { lineHeight: '118px', letterSpacing: '-4px' }],
-      // `focus-count` is the get-ready count — one digit, nothing beside it, read
-      // off the floor while you get into position under a bar. The pill's own
-      // `count` variant is 104 for exactly that job; this is the same idea with a
-      // whole screen instead of a pill.
-      'focus-count': ['160px', { lineHeight: '150px', letterSpacing: '-6px' }],
-      // The glass redesign's four FOCAL steps are not here either, and for the
-      // same reason as its radii: `focalType` in `theme/tokens.ts` holds them as
-      // numbers because a screen has to reason about them — the day dial sizes
-      // itself against the ring it sits in, the keypad's amount against its own
-      // width — and a className cannot be measured.
+      // (Workout's `task` and the three focus-mode steps are gone: nothing in
+      // this app read them after the 3.0 split.)
     },
     spacing: {
       0: '0px',
@@ -123,23 +120,13 @@ module.exports = {
       kicker: '22px',
       'kicker-gap': '10px',
       hit: '44px', // minimum tap target
+      // 3.1: the page's side margin in the mockups, the primary pill, the nav bar.
+      gutter: '20px',
+      button: '54px',
+      nav: '76px',
       bar: '46px', // a top-bar button
-      // THE THREE FOCUS-MODE TARGETS. Sized for a thumb that is not aiming: the
-      // phone is flat on a bench, the hand is coming from above, and the screen is
-      // read from two metres. `focus-done` is the widest circle that leaves the
-      // 16 dp gutter and still clears Android's swipe-up strip by 24 — 4× the area
-      // of `hit` and the only control on the screen while it is there.
-      'focus-done': '176px',
-      // `Finish workout` takes DONE's slot and deliberately not its geometry: the
-      // thumb finds it by position, the eye sees it has changed, and finishing is
-      // the one commit in this app that is not one tap to undo.
-      'focus-finish': '112px',
-      // `Start` / `Stop` / `✕` on a timed set: the floor for a control that is
-      // pressed mid-hold, and half of `focus-finish` so the two read as one family.
-      'focus-action': '96px',
       row: '56px', // set rows, list rows
       'row-lg': '64px', // editor / library rows (two lines of text)
-      timer: '132px', // the timer pill's minimum height — keep in sync with `size.timer`
       well: '96px', // numeric wells
     },
     extend: {

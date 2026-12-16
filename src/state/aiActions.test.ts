@@ -41,7 +41,7 @@ beforeEach(() => {
   calls.length = 0;
   useAi.setState({ ...sanitizeAi({}), pending: false, retrying: false });
   useSettings.getState().resetToDefaults();
-  useSettings.getState().setLanguage('en');
+  useSettings.setState({ language: 'en' });
   vi.stubGlobal(
     'fetch',
     async (url: string, init: { headers: Record<string, string>; body?: string }) => {

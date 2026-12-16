@@ -131,6 +131,7 @@ export const palette = {
   surfaceAlt: NEUTRALS.surfaceAlt, // wells, the primed next set, inline editors, timer pill
   hairline: NEUTRALS.hairline, // 1px separators — the only "border" in the app
   ink: NEUTRALS.ink, // primary text. never pure white
+  inkSoft: NEUTRALS.inkSoft, // 3.1: a secondary button's label, a chip, Back
   inkMuted: NEUTRALS.inkMuted, // secondary text, and any text you can act on
   inkFaint: NEUTRALS.inkFaint, // micro-labels, ghosted prefilled values — never an action
   /** Tinted card background — overload nudge only. */
@@ -406,6 +407,8 @@ export const elevation = {
  */
 export const radius = {
   cell: 10, // a calendar square
+  /** 3.1: anything inside a card — an icon tile, a well, a keypad key. */
+  inner: 14,
   row: 18, // a row, a chip container, a keypad key
   card: 20, // a card with contents of its own
   sheet: 22, // a bottom sheet's top corners
@@ -413,6 +416,107 @@ export const radius = {
   navPill: 26, // the nav pill, and only it
   pill: 9999,
 } as const;
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3.1 — THE REDESIGN'S FOUNDATION: faces, a type scale, the soft card, the bar.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * THE FACES, as the family names `expo-font` registers them (`App.tsx` loads
+ * exactly these). Inter is the interface; Manrope is numbers and page titles —
+ * a geometric face whose figures stay wide and open at 52 px, where Inter's get
+ * narrow and start to look like a form field.
+ *
+ * ONE FAMILY PER WEIGHT, and that is not a style choice: on Android a bundled
+ * font has no weight axis, and `fontWeight: '600'` on `Inter_400Regular` asks the
+ * OS to smear a fake bold. So pick the weighted family and set NO `fontWeight`
+ * beside it. The same names are Tailwind classes (`font-ui-semibold`,
+ * `font-num-bold`, …) in `tailwind.config.js`.
+ */
+export const fonts = {
+  ui: 'Inter_400Regular',
+  uiMedium: 'Inter_500Medium',
+  uiSemibold: 'Inter_600SemiBold',
+  num: 'Manrope_600SemiBold',
+  numBold: 'Manrope_700Bold',
+  numExtrabold: 'Manrope_800ExtraBold',
+} as const;
+
+/**
+ * THE 3.1 TYPE SCALE, as style objects — face, size, line and tracking in one,
+ * so a component that has to build its style in JS (an animated label, an SVG
+ * caption) gets the same step a className would. Spread it, then add colour:
+ * `<Text style={[typeScale.h2, { color: palette.ink }]}>`. Numbers also want
+ * `fontVariant: ['tabular-nums']`, which `typeScale.amount*` already carry.
+ *
+ * The same steps are classes (`text-page-title`, `text-h2`, …), size only; pair
+ * those with the face class named beside each entry here.
+ */
+export const typeScale = {
+  /** A page's name. `text-page-title font-num-bold`. */
+  pageTitle: { fontFamily: fonts.numBold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  /** A section heading. `text-h2 font-ui-semibold`. */
+  h2: { fontFamily: fonts.uiSemibold, fontSize: 17, lineHeight: 22 },
+  /** Running text and row titles. `text-copy font-ui`. */
+  body: { fontFamily: fonts.ui, fontSize: 15, lineHeight: 20 },
+  /** Buttons, chips, field labels, subtitles. `text-caption font-ui-medium`. */
+  label: { fontFamily: fonts.uiMedium, fontSize: 13, lineHeight: 18 },
+  /** The floor: captions under icons, notes beside bars. `text-tiny font-ui`. */
+  micro: { fontFamily: fonts.ui, fontSize: 12.5, lineHeight: 16 },
+  /** The one big number on a screen. `text-amount-hero font-num-bold`. */
+  amountHero: {
+    fontFamily: fonts.numBold,
+    fontSize: 52,
+    lineHeight: 56,
+    letterSpacing: -2,
+    fontVariant: ['tabular-nums'],
+  },
+  /** A number in a row or a stat. `text-amount font-num-bold`. */
+  amount: {
+    fontFamily: fonts.numBold,
+    fontSize: 20,
+    lineHeight: 24,
+    fontVariant: ['tabular-nums'],
+  },
+} as const satisfies Record<string, TextStyle>;
+
+/**
+ * THE SOFT CARD — the redesign's one surface. A few percent of ink and a
+ * 1 dp edge a little stronger, with no backing pane and no specular line: the
+ * mockups draw flat, and every card in them is this one value. `fillStrong` is
+ * the same idea one step up, for a chip or a secondary pill sitting ON the page.
+ */
+export const soft = {
+  fill: 'rgba(236,241,238,0.045)',
+  fillStrong: 'rgba(236,241,238,0.07)',
+  edge: 'rgba(236,241,238,0.06)',
+  /** A secondary (outlined) pill's border. */
+  outline: 'rgba(236,241,238,0.18)',
+  /** A progress bar's empty track. */
+  track: 'rgba(236,241,238,0.08)',
+  /** The "today" tick across a progress bar. */
+  tick: 'rgba(236,241,238,0.55)',
+} as const;
+
+/**
+ * THE NAV BAR, 3.1: opaque, 76 tall, a hairline on top, and a raised 56 dp
+ * gradient `Add` in the middle that sits 26 dp proud of the bar. `ring` is the
+ * page-coloured collar around that circle, so it reads as cut out of the bar
+ * rather than resting on it.
+ */
+export const nav = {
+  height: 76,
+  addSize: 56,
+  addLift: 26,
+  ring: 6,
+  fill: 'rgba(10,13,12,0.96)',
+} as const;
+
+/** The smallest thing a thumb is asked to hit, in dp. */
+export const touchMin = 44;
+
+/** The page's side margin in the 3.1 mockups (`px-gutter`). 3.0's screens use 16. */
+export const gutter = 20;
 
 /**
  * FOUR FOCAL TYPE STEPS, and the rule that makes them work: ONE HERO PER
@@ -541,10 +645,13 @@ export const floatingSlot = { right: 16, bottom: 102, height: 64, paddingH: 24 }
  *
  * Content scrolls visibly UNDER both bars — that is the single clearest read on
  * whether the glass is working — so this padding is the only thing keeping the
- * first and last rows reachable. `bottom` is the nav pill (64), its inset (12),
- * and the floating action's clearance.
+ * first and last rows reachable.
+ *
+ * 3.1: `bottom` is the opaque nav bar (`nav.height`, 76) plus 24 of air — the
+ * floating pill and its 102 dp slot above it are gone, because the bar's own
+ * raised `Add` is the commit now. It was 190.
  */
-export const barInset = { top: 76, bottom: 190 } as const;
+export const barInset = { top: 76, bottom: 100 } as const;
 
 /* ══════════════════════════════════════════════════════════════════════════
    MOTION — the redesign's second pass, and the one thing it adds to this file
@@ -606,7 +713,7 @@ export const motion = {
  * was three treatments for one idea. A `−` beside a ✓ in edit mode is told apart
  * by its ring and its glyph, in `inkMuted`, the same as every other way out.
  */
-export const danger = '#E0735F';
+export const danger = '#F08A78';
 
 /**
  * ITS ONE OTHER PLACE: a budget past 100% (M1, the design's token table) — the
@@ -631,11 +738,15 @@ export const moneyTone = {
   expense: '#EF6B5E',
 } as const;
 
-/** The danger confirm's washes, from the design: edge .35, outline .40, fill .08. */
+/**
+ * The danger confirm's washes, from the design: edge .35, outline .40, fill .08.
+ * 3.1 moved the hue itself from #E0735F to the mockups' #F08A78 — lighter, so
+ * coral TEXT (an over-budget note, `DangerTextButton`) reads at 12.5 px too.
+ */
 export const dangerTint = {
-  edge: 'rgba(224,115,95,0.35)',
-  outline: 'rgba(224,115,95,0.40)',
-  wash: 'rgba(224,115,95,0.08)',
+  edge: 'rgba(240,138,120,0.35)',
+  outline: 'rgba(240,138,120,0.40)',
+  wash: 'rgba(240,138,120,0.08)',
 } as const;
 
 /**

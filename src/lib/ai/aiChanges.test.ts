@@ -165,14 +165,4 @@ describe('what the card says', () => {
   it('draws no row for something that is not there', () => {
     expect(rows([{ target: 'budget', id: 'c_nope', field: 'monthly', value: 10 }])).toEqual([]);
   });
-
-  it('is translated', () => {
-    const [row] = describeChanges(
-      [{ target: 'budget', id: 'c_food', field: 'monthly', value: 300 }],
-      NOW,
-      'ru',
-    );
-    expect(row.label).not.toBe('Monthly budget');
-    expect(row.subject).toBe('Food');
-  });
 });

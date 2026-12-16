@@ -86,7 +86,7 @@ export function BudgetsScreen({ onBack }: { onBack: () => void }) {
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader kicker={t('Budgets')} onBack={onBack} />
+      <ScreenHeader title={t('Budgets')} onBack={onBack} />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 40 }}

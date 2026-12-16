@@ -45,7 +45,8 @@ const stored = (state: unknown) =>
 describe('a configured phone, relaunched', () => {
   it('reads back every setting it wrote', async () => {
     const s = useSettings.getState();
-    s.setLanguage('en');
+    // 3.0.x's language answer, carried through untouched (no action writes it now).
+    useSettings.setState({ language: 'en', languageChosen: true });
     s.setTheme('custom');
     s.setCurrencyCode('usd');
     s.setMoneyDefaultInterval('month');

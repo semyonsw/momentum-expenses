@@ -91,7 +91,7 @@ export function GoalsScreen({ onBack }: { onBack: () => void }) {
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader kicker={t('Savings goals')} onBack={onBack} />
+      <ScreenHeader title={t('Savings goals')} onBack={onBack} />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingBottom: 40 }}

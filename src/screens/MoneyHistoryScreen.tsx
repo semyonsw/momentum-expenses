@@ -278,7 +278,7 @@ export function MoneyHistoryScreen({
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
       <ScreenHeader
-        kicker={`${t('Finance history')} · ${account.name}`}
+        title={`${t('Finance history')} · ${account.name}`}
         onBack={onBack}
         bordered={false}
       >

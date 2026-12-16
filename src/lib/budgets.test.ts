@@ -149,7 +149,6 @@ describe('a budget read against its month', () => {
     expect(monthElapsed(2026, 9, '2026-11-02')).toBe(1);
     expect(monthElapsed(2026, 9, '2026-09-30')).toBe(0);
     expect(describeBudgetMonth(2026, 9, '2026-10-05')).toBe('October · day 5 of 31.');
-    expect(describeBudgetMonth(2026, 9, '2026-10-05', 'ru')).toBe('Октябрь · день 5 из 31.');
   });
 });
 

@@ -9,7 +9,6 @@ import { suggestedPrompts, suggestionNote, systemPrompt } from './aiPrompts';
 
 describe('the system prompt', () => {
   it('asks for the app’s own language', () => {
-    expect(systemPrompt('ru')).toContain('Write every string in Russian.');
     expect(systemPrompt('en')).toContain('Write every string in English.');
   });
 
@@ -45,15 +44,11 @@ describe('the suggested prompts', () => {
   it('are the money’s, ending with the app guide', () => {
     const prompts = suggestedPrompts({}, 'en', september);
     expect(prompts.map((p) => p.key)).toEqual(['e-5m', 'e-last', 'e-cut', 'help']);
-    expect(suggestedPrompts({}, 'ru', september).at(-1)).toMatchObject({
-      key: 'help',
-      chip: 'Гид по приложению',
-    });
+    expect(suggestedPrompts({}, 'en', september).at(-1)).toMatchObject({ key: 'help' });
   });
 
   it('name the month that just ended, in the sentence’s own case', () => {
     expect(suggestedPrompts({}, 'en', september)[1].label).toBe('Where did August go?');
-    expect(suggestedPrompts({}, 'ru', september)[1].label).toContain('август');
     // January's "last month" is December.
     expect(suggestedPrompts({}, 'en', new Date(2026, 0, 5))[1].label).toBe(
       'Where did December go?',

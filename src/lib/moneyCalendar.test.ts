@@ -264,9 +264,6 @@ describe('the line under the grid', () => {
     expect(describeSpendDay(on(cal, 12), 'AMD', 0, 'en', 'Food')).toBe(
       '12 September · 152,400 AMD · 2 amounts · mostly Food',
     );
-    expect(describeSpendDay(on(cal, 12), 'AMD', 0, 'ru', 'Еда')).toBe(
-      '12 сентября · 152,400 AMD · суммы: 2 · в основном Еда',
-    );
   });
 
   it('says a quiet day was quiet', () => {
@@ -337,13 +334,10 @@ describe('the income month', () => {
     expect(on(cal, 5).total).toBe(900);
   });
 
-  it('says a quiet day received nothing, in both languages', () => {
+  it('says a quiet day received nothing', () => {
     const cal = moneyMonth(log, 2026, 8, TODAY, null, 'en', 'income');
     expect(describeSpendDay(on(cal, 13), 'AMD', 0, 'en', null, 'income')).toBe(
       '13 September · nothing received',
-    );
-    expect(describeSpendDay(on(cal, 13), 'AMD', 0, 'ru', null, 'income')).toBe(
-      '13 сентября · ничего не получено',
     );
     expect(describeSpendDay(on(cal, 12), 'AMD', 0, 'en', 'Gifts', 'income')).toBe(
       '12 September · 25,000 AMD · 2 amounts · mostly Gifts',

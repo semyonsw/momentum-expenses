@@ -65,14 +65,7 @@
  * is here and not in `Finance settings` because it is about the whole app. The badge gallery's door appears under it only while it
  * is on.
  *
- * ── AND THE LANGUAGE IS IN THE CORNER, NOT IN A ROW ────────────────────────
- *
- * It is the one setting whose whole job is to be findable by somebody who cannot
- * read the screen it is on. A row saying `Язык` is invisible to exactly the
- * person who needs it, and so is one saying `Language`. Two letters in the
- * corner, each in its own script, are legible either way — and they are in the
- * corner rather than in the list because the corner is the same place on every
- * section root, which is where somebody who cannot read the app will look.
+ * (The РУ / EN switch that sat in the corner went with Russian in 3.1.)
  */
 
 import { useState } from 'react';
@@ -87,7 +80,7 @@ import { Icon } from '../components/Icon';
 import { MaterialSymbol, type SymbolName } from '../components/MaterialSymbol';
 import { FADE_ON, RunningText } from '../components/RunningText';
 import { Sheet } from '../components/Sheet';
-import { LanguageToggle, SectionTopBar } from '../components/SectionTopBar';
+import { SectionTopBar } from '../components/SectionTopBar';
 import { BubblePressable } from '../components/bubbles';
 import {
   FloatingAction,
@@ -127,7 +120,6 @@ import {
 import { csvBaseName } from '../lib/csv';
 import { useLanguage, useT } from '../hooks/useT';
 import { commit, tap } from '../lib/feedback';
-import { LANGUAGES, LANGUAGE_LABELS, LANGUAGE_NAMES, type Language } from '../lib/i18n';
 import { applyBackup, exportCsvText, restorableCounts } from '../state/dataTransfer';
 import { SuccessPopup } from '../components/SuccessPopup';
 import { useSettings } from '../state/settingsStore';
@@ -402,23 +394,7 @@ export function SettingsHomeScreen({
       <Lamps section="Settings" />
       <View className="flex-1" style={asking ? { opacity: 0.28 } : undefined}>
         <StatusBar style="light" />
-        <SectionTopBar
-          title={t('Settings')}
-          trailing={
-            <LanguageToggle
-              options={LANGUAGES.map((value) => ({
-                value,
-                label: LANGUAGE_LABELS[value],
-                name: LANGUAGE_NAMES[value],
-              }))}
-              active={language}
-              onSelect={(value) => {
-                tap();
-                settings.setLanguage(value as Language);
-              }}
-            />
-          }
-        />
+        <SectionTopBar title={t('Settings')} />
 
         <ScrollView
           className="flex-1"

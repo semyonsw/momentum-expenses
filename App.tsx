@@ -34,19 +34,35 @@
  * the time it dissolves the screen behind it is already there. It is keyed to
  * this JS process, not to the app coming to the foreground: a resume never shows
  * it.
+ *
+ * ── AND THE TWO FACES (3.1) ───────────────────────────────────────────────
+ *
+ * Inter and Manrope (`theme/tokens.fonts`) are bundled and registered here with
+ * `useFonts`, and the shell is not drawn until they are in — or have failed, in
+ * which case it draws in the platform face rather than not at all. A screen
+ * drawn before its font arrives draws once in Roboto and again in Inter, and
+ * that jump is exactly what the launch screen is in front of to hide. Only the
+ * weights the type scale uses are imported, each from its own subpath: the
+ * packages' index pulls in all eighteen cuts, ~5 MB of APK for nothing.
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
+import { useFonts } from 'expo-font';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold';
+import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
+import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
 import { vars } from 'nativewind';
 
 import './global.css';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { LaunchScreen } from './src/components/LaunchScreen';
 import { AppShell } from './src/navigation/AppShell';
-import { LanguageChoiceScreen } from './src/screens/LanguageChoiceScreen';
 import { useSettingsHydrated } from './src/hooks/useHydrated';
 import { reportRootHeight } from './src/hooks/useKeyboard';
 import { useSettings } from './src/state/settingsStore';
@@ -172,42 +188,34 @@ function Themed({ children }: { children: (themeKey: string) => ReactNode }) {
 }
 
 /**
- * The language question, then the app.
+ * The family names are the keys `theme/tokens.fonts` and the Tailwind
+ * `font-ui*` / `font-num*` classes use; change one, change all three.
+ */
+const FONTS = {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+};
+
+/**
+ * The shell, once the settings have been read and the faces are in.
  *
- * Its own component rather than a branch in `App`, because the branch has to
- * re-render when the store hydrates and when the language is answered — and
- * `App` is where the launch effects live, which must run once and not again.
+ * NOTHING until then: a bare page for those few frames is the app's own colour,
+ * and the launch screen is over it on a cold start anyway. The settings wait is
+ * `useSettingsHydrated` (a shell drawn from the defaults repaints in the user's
+ * theme a moment later); the font wait is the file header's. A font that FAILS
+ * to load is not a reason to show nothing — the shell draws in the platform face.
  *
- * NOTHING until the store has been read: the picker's whole correctness rests on
- * `languageChosen`, and that flag reads false for a frame or two on every launch
- * while `persist` is still reading from disk (`useSettingsHydrated`). A bare
- * background for those two frames is the app's own colour, so it reads as the
- * splash rather than as a blank screen.
- *
- * ── IT IS A LAUNCH SCREEN, SO IT ONLY EVER APPEARS AT LAUNCH ──────────────
- *
- * The question is asked because of what was on disk when the app opened, and
- * that answer is latched the moment hydration finishes. Reading the flag live
- * instead would let it go false again mid-session — importing a backup written
- * before the picker existed does exactly that — and a launch screen arriving on
- * top of somebody who is three taps into Settings is worse than asking them
- * again next time they open the app, which is what latching gets us.
+ * (3.0 asked its first-launch language question here. English is the only
+ * language since 3.1, and the question went with Russian — `lib/i18n.ts`.)
  */
 function Root() {
   const hydrated = useSettingsHydrated();
-  /** Null until hydration; then fixed for the life of this launch. */
-  const [asking, setAsking] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (hydrated) setAsking((current) => current ?? !useSettings.getState().languageChosen);
-  }, [hydrated]);
-
-  const chosen = useSettings((s) => s.languageChosen);
-
-  if (!hydrated || asking === null) return <View className="flex-1 bg-bg" />;
-  // `chosen` is still read live, for the one transition that has to be instant:
-  // the tap on the picker itself.
-  if (asking && !chosen) return <LanguageChoiceScreen />;
+  const [fontsLoaded, fontError] = useFonts(FONTS);
+  if (!hydrated || !(fontsLoaded || fontError)) return <View className="flex-1 bg-bg" />;
   return <AppShell />;
 }
 

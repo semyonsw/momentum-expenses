@@ -69,7 +69,6 @@ function fixture(): WrappedInput {
 }
 
 const EN: WrappedWords = { currency: 'AMD', scale: 0, lang: 'en' };
-const RU: WrappedWords = { ...EN, lang: 'ru' };
 
 describe('periods and offers', () => {
   it('spans the whole month, leap Februaries included, and the whole year', () => {
@@ -160,49 +159,15 @@ describe('the words', () => {
     expect(summary.cells.map((c) => [c.label, c.value])).toEqual([['Spent', '100k AMD']]);
   });
 
-  it('labels the entry with the card count, in both languages', () => {
+  it('labels the entry with the card count', () => {
     expect(wrappedEntry(SEPT, 3, 'en')).toEqual({
       title: 'September, wrapped',
       detail: '3 cards · your month in numbers',
     });
-    expect(wrappedEntry(SEPT, 8, 'ru')).toEqual({
-      title: 'Сентябрь в итогах',
-      detail: '8 карточек · ваш месяц в цифрах',
-    });
-    expect(wrappedEntry({ kind: 'year', year: 2026 }, 3, 'ru').detail).toBe(
-      '3 карточки · ваш год в цифрах',
-    );
   });
 
-  it('has every word of every card in Russian', () => {
-    // The user's own category names and the currency label stay as written.
-    const own = ['Home', 'AMD'];
-    // …and so do the compact money suffixes, Latin in both languages (T-06).
-    const latin = (text: string) =>
-      own.reduce((rest, word) => rest.split(word).join(''), text).replace(/\d[kM]\b/g, '');
-    const ru = wrappedCards(stats, RU);
-    for (const card of ru) {
-      for (const field of [card.kicker, card.big, card.unit, card.line, card.sub]) {
-        expect(latin(field), `${card.key}: ${field}`).not.toMatch(/[A-Za-z]/);
-      }
-    }
-    const summary = wrappedSummary(stats, RU);
-    for (const text of [
-      summary.kicker,
-      summary.title,
-      ...summary.cells.flatMap((c) => [c.label, c.value]),
-    ]) {
-      expect(latin(text), text).not.toMatch(/[A-Za-z]/);
-    }
-    // And the English is not the Russian.
-    const en = wrappedCards(stats, EN);
-    en.forEach((card, i) => {
-      if (card.line) expect(card.line).not.toBe(ru[i].line);
-    });
-  });
-
-  it('speaks Russian plurals', () => {
-    const cards = Object.fromEntries(wrappedCards(stats, RU).map((c) => [c.key, c]));
-    expect(cards.title.line).toBe('3 суммы.');
+  it('counts in English plurals', () => {
+    const cards = Object.fromEntries(wrappedCards(stats, EN).map((c) => [c.key, c]));
+    expect(cards.title.line).toBe('3 amounts.');
   });
 });

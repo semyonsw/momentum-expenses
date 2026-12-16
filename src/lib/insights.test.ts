@@ -129,15 +129,6 @@ describe('spending on weekends vs weekdays', () => {
 });
 
 describe('the words', () => {
-  it('names the sample in Russian too, with plurals', () => {
-    const amounts = daysFrom(shiftDay(YESTERDAY, -59)).map((day) =>
-      spend(day, isWeekend(day) ? 2000 : 1000),
-    );
-    const [found] = insights(base({ amounts }));
-    const ru = describeInsight(found, { currency: 'AMD', scale: 0 }, 'ru');
-    expect(ru.sample).toMatch(/^выборка: \d+ выходных? дн/);
-  });
-
   it('counts only from the first amount: a log a month old has no weekend card', () => {
     const amounts = daysFrom(shiftDay(YESTERDAY, -20)).map((day) =>
       spend(day, isWeekend(day) ? 5000 : 1000),

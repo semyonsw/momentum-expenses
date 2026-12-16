@@ -262,10 +262,9 @@ describe('failures are sentences', () => {
     );
   });
 
-  it('speaks Russian on a Russian phone', () => {
-    expect(mapTransportFailure('network', 'ru')).not.toBe(mapTransportFailure('network', 'en'));
-    expect(mapError(404, null, 'gemini-x', 'ru')).toContain('gemini-x');
-    expect(mapParseFailure('safety', 'ru')).not.toBe(mapParseFailure('safety', 'en'));
+  it('names the model a 404 was about, and says a blocked answer in words', () => {
+    expect(mapError(404, null, 'gemini-x', 'en')).toContain('gemini-x');
+    expect(mapParseFailure('safety', 'en').trim()).not.toBe('');
   });
 });
 

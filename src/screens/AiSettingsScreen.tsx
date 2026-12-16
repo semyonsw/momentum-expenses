@@ -206,7 +206,7 @@ export function AiSettingsScreen({ fromSection, onBack, onOpenChat }: AiSettings
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
       <Lamps section="Settings" />
-      <ScreenHeader kicker={t('Settings')} onBack={onBack} bordered={false} />
+      <ScreenHeader title={t('AI coach')} onBack={onBack} />
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
@@ -214,8 +214,6 @@ export function AiSettingsScreen({ fromSection, onBack, onOpenChat }: AiSettings
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="mx-lg mt-xs text-title font-medium text-ink">{t('AI coach')}</Text>
-
         {fromSection && !ready ? (
           <GlassSurface tier="well" radius={radius.row} flat className="mx-lg mt-lg">
             <View className="flex-row items-center px-lg py-md">

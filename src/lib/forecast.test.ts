@@ -265,7 +265,7 @@ describe('per account vs all', () => {
 });
 
 describe('the line', () => {
-  it('is labelled as an estimate, in both languages, in the log’s scale', () => {
+  it('is labelled as an estimate, in the log’s scale', () => {
     const forecast = monthEndForecast({
       accounts: [account('cash', 200000)],
       amounts: steadyMonth(),
@@ -275,7 +275,6 @@ describe('the line', () => {
     });
     if (!forecast) throw new Error('no forecast');
     expect(describeForecast(forecast, 'AMD', 0)).toBe('≈ 101,000 AMD on 31 October · estimate');
-    expect(describeForecast(forecast, 'AMD', 0, 'ru')).toBe('≈ 101,000 AMD к 31 октября · оценка');
     expect(describeForecast({ ...forecast, value: 1250 }, 'USD', 2)).toContain('12.50 USD');
   });
 });

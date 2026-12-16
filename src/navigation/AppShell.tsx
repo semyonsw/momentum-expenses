@@ -74,6 +74,7 @@ import { dayKey } from '../lib/days';
 import { useT } from '../hooks/useT';
 import { useToday } from '../hooks/useToday';
 import { isTransferCategory, type Direction, type Interval } from '../lib/money';
+import { quickAddTarget } from '../lib/quickCategory';
 import {
   SECTIONS,
   SHELL_ROOT,
@@ -321,6 +322,20 @@ export function AppShell() {
     [push],
   );
   const openInsights = useCallback(() => push({ name: 'insights' }), [push]);
+
+  /*
+   * THE NAV BAR'S `Add` (3.1) — the old floating `+`, moved into the bar. It
+   * opens the keypad where that button did: the money window's account and
+   * direction, the day the window means, on Food (`quickAddTarget`). Read from
+   * the stores at the press rather than subscribed, so the bar does not
+   * re-render on every saved amount.
+   */
+  const openAdd = useCallback(() => {
+    const { accounts, categories } = useMoney.getState();
+    const target = quickAddTarget(moneyWindow, accounts, categories, dayKey(new Date()));
+    if (!target) return;
+    push({ name: 'moneyAmount', amountId: null, ...target });
+  }, [moneyWindow, push]);
 
   /**
    * Leaving the top screen, by either route out of it.
@@ -657,6 +672,7 @@ export function AppShell() {
            itself, so a sheet opening does not re-render the shell. */
         visible={stack.length === 0}
         onSelect={navigate}
+        onAdd={openAdd}
       />
 
       <PushHost

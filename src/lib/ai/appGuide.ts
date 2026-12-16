@@ -35,16 +35,13 @@ Conventions: "tap" = short press, "hold" = long-press. Labels in quotes are the 
 
 const NAVIGATION = `## 1. Navigation
 
-### Bottom nav bar (glass pill, icon + label)
-- Two items: "Finance" (the app's own screen, where it opens) and "Settings". The active one is in the accent colour.
+### Bottom nav bar (icon + label)
+- Three items: "Finance" (the app's own screen, where it opens), a raised round "Add" in the middle (opens the keypad for a new amount), and "Settings". The active section is in the accent colour on a tinted pill.
 - Hidden on pushed screens and while a sheet is open. Android Back on a pushed screen goes back one screen; Back on the "Finance" screen leaves the app.
 
 ### Top bar of the "Finance" screen
-- Round icons with captions underneath: "AI coach" (sparkle) · "Accounts" (wallet) · "History" (clock-arrow).
-- Settings has "РУ" / "EN" language letters here instead.
-
-### First launch
-- Language choice: tap Русский or English.`;
+- The page title "Finance" on the left; labelled pill buttons "Accounts" and "History" on the right.
+- The app is in English only.`;
 
 const EXPENSES_MAP = `## 2. Finance (nav: "Finance")
 
@@ -76,7 +73,7 @@ const EXPENSES_MAP = `## 2. Finance (nav: "Finance")
 - Currency, opening interval, history range.`;
 
 const SETTINGS = `## 3. Settings (nav: "Settings")
-- "РУ" / "EN" language; appearance presets and custom colours; "Finance settings"; "AI coach" row → AI settings.
+- Appearance presets and custom colours; "Finance settings"; "AI coach" row → AI settings.
 - "Achievements and levels" switch (levels and badges) and "Badges".
 - Backups: "Back up automatically", "Export everything", "Replace everything from a file" (asks), CSV export; "Reset every setting" (asks).`;
 

@@ -1,12 +1,12 @@
 /**
  * `useSettingsHydrated()` — has the settings store finished reading from disk?
  *
- * Needed by exactly one thing, and it is the reason it exists: the first-launch
- * language picker. `persist` rehydrates ASYNCHRONOUSLY, so for the first frame
- * or two of every launch the store holds its initial values — which include
- * `languageChosen: false`. A picker that reads that flag without waiting would
- * flash in front of every existing user on every launch, asking a question they
- * answered months ago.
+ * The root waits on it before drawing the shell (`App.tsx`). `persist`
+ * rehydrates ASYNCHRONOUSLY, so for the first frame or two of every launch the
+ * store holds its initial values — the default theme, the default window — and a
+ * shell drawn from those repaints a moment later in the user's own. (It was
+ * written for 3.0's first-launch language picker, which went with Russian in 3.1;
+ * the wait is still the right one for everything else the settings decide.)
  *
  * Returns true immediately when hydration has already happened (a remount later
  * in the session), and subscribes otherwise. `onFinishHydration` fires once, and

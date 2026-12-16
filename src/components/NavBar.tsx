@@ -1,49 +1,45 @@
 /**
- * NavBar — Finance and Settings, on one pane of glass.
+ * NavBar — Finance · Add · Settings (3.1).
  *
- *   ╭──────────────────────────────╮
- *   │      👛              ⚙       │
- *   │    Finance        Settings   │
- *   ╰──────────────────────────────╯
+ *   ┌───────────────────────────────────────────────┐
+ *   │                    ( + )                      │  ← 56 dp gradient circle,
+ *   │   ▣ Finance         Add          ⚙ Settings   │    26 dp proud of the bar
+ *   └───────────────────────────────────────────────┘
  *
- * ── TWO ITEMS, EACH IN ITS OWN HALF ───────────────────────────────────────
+ * ── AN OPAQUE BAR, NOT A FLOATING PILL ────────────────────────────────────
  *
- * The section is the landing, and the bar holds exactly the two roots
- * (`lib/sectionNav.SECTIONS`). They sit at the quarter points
- * (`lib/sectionNav.navSlots`), each centred in the half it owns. Rejected:
- * dropping the bar for a gear in the corner (Settings would stop being one tap
- * from the root, and the blob would have nowhere to go).
+ * 3.0 floated a glass pill 14 dp off the bottom with a liquid blob sliding under
+ * the lit item, and a separate round `+` floated above it at the right. Three
+ * layers of chrome over the content's last row, two of them moving. The bar is
+ * now one opaque strip, 76 tall, a hairline on top, flush with the bottom — the
+ * mockups' — and the content stops above it instead of passing under it
+ * (`barInset.bottom`).
  *
- * ── EVERY ITEM IS NAMED (2.9, redesign #10) ───────────────────────────────
+ * ── `Add` LIVES IN THE BAR ────────────────────────────────────────────────
  *
- * Each glyph has its section's name under it, 12.5 px, and the active one is
- * `acc` — the word and the glyph together, so the lit item is said twice and
- * the other is still legible. The label replaced the small dot that used to
- * mark the active item: the blob and the lit word already say which one, and a
- * third mark is noise. Rejected: labels only on the active item (the inactive
- * one is the one a newcomer needs named).
+ * Writing an amount down is what the app is opened for, so its button is in
+ * the one place that is on screen from both roots, under the thumb, labelled.
+ * It is raised and filled so it cannot be mistaken for a third section: the two
+ * sections are line glyphs that light up; `Add` is a button that opens the
+ * keypad, and never "becomes" selected. The shell decides what it opens
+ * (`AppShell` → `lib/quickCategory.quickAddTarget`), exactly where the old
+ * floating `+` did.
  *
- * ── THE BLOB IS LIQUID ────────────────────────────────────────────────────
+ * ── SELECTED IS A FILL, NOT ONLY A COLOUR ─────────────────────────────────
  *
- * The lit pane under the active icon does not slide as a rectangle. Its LEADING
- * edge moves in 360 ms and its trailing edge follows in 560 ms, 60 ms late, both
- * on an overshooting curve — so for a moment it is wider than itself and then it
- * lands, and the pane reads as liquid rather than a rectangle being slid.
+ * The active section's glyph sits on a tinted 56 × 30 pill, its glyph and word
+ * in `acc` and the word in semibold; the other is a bare glyph in `inkMuted`.
+ * Three cues, so a theme whose accent is close to grey still says which one.
  *
- * Hidden on every pushed screen: it drops away in 380 ms, and comes back up on
- * an overshoot 160 ms after a section arrives, so the section is on screen
- * before the chrome is.
- *
- * All of it is Reanimated, on the UI thread — the blob moves while the incoming
- * section renders, and a JS-thread animation there is a nav bar that stutters
- * on every tap.
+ * Hidden under every pushed screen and while a sheet is up: it drops away in
+ * 380 ms and comes back 160 ms after a root arrives, so the screen is there
+ * before the chrome is. Reanimated, on the UI thread.
  */
 
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Animated, {
   Easing,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -51,16 +47,16 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BubblePressable } from './bubbles';
-import { BlurGate, GlassBar } from './glass';
-import { useOverlayOpen } from './overlay';
-import { MaterialSymbol, type SymbolName } from './MaterialSymbol';
 import { useT } from '../hooks/useT';
-import { BLOB_HALF, navSlots, type SectionTab } from '../lib/sectionNav';
-import { palette, tint } from '../theme/tokens';
+import type { SectionTab } from '../lib/sectionNav';
+import { fonts, nav, palette, tint } from '../theme/tokens';
+import { BubblePressable } from './bubbles';
+import { GradientFill } from './buttons';
+import { Icon, type IconName } from './Icon';
+import { useOverlayOpen } from './overlay';
 
-const GLYPH: Record<SectionTab, SymbolName> = {
-  Expenses: 'account_balance_wallet',
+const GLYPH: Record<SectionTab, IconName> = {
+  Expenses: 'wallet',
   Settings: 'settings',
 };
 
@@ -70,111 +66,61 @@ const LABEL: Record<SectionTab, string> = {
   Settings: 'Settings',
 };
 
-const LIQUID = Easing.bezier(0.34, 1.3, 0.64, 1);
-const RISE = Easing.bezier(0.34, 1.45, 0.64, 1);
+/** Where a section's glyph pill starts, below the bar's top edge. */
+const ITEM_TOP = 8;
+
+const RISE = Easing.bezier(0.34, 1.2, 0.64, 1);
 const DROP = Easing.bezier(0.5, 0, 0.75, 0);
 
-const NAV_HEIGHT = 70;
-const NAV_BOTTOM = 14;
-/** Each item's label line sits this far above the bar's bottom edge. */
-const LABEL_BOTTOM = 8;
-const LABEL_LINE = 16;
-
 interface NavBarProps {
-  /** The roots, in bar order (`SECTIONS`). */
+  /** The roots, in bar order (`SECTIONS`): the first left of `Add`, the rest right. */
   sections: readonly SectionTab[];
   active: SectionTab;
   /**
-   * False under a pushed screen. A sheet being up hides it too, but
-   * that is read here rather than passed in: the overlay count is subscribed to
-   * by THIS component, so a sheet opening re-renders the pill and not the shell
-   * and the whole screen under it.
+   * False under a pushed screen. A sheet being up hides it too, but that is read
+   * here rather than passed in: the overlay count is subscribed to by THIS
+   * component, so a sheet opening re-renders the bar and not the shell.
    */
   visible: boolean;
   onSelect: (tab: SectionTab) => void;
+  /** The raised `Add` — opens the amount editor. */
+  onAdd: () => void;
 }
 
-function NavBarComponent({ sections, active, visible: onRoute, onSelect }: NavBarProps) {
+function NavBarComponent({ sections, active, visible: onRoute, onSelect, onAdd }: NavBarProps) {
   const insets = useSafeAreaInsets();
   const t = useT();
-  const [width, setWidth] = useState(0);
   const overlayOpen = useOverlayOpen();
   const visible = onRoute && !overlayOpen;
-
-  /*
-   * WHETHER THE BLUR IS MOUNTED — true from the moment the bar is asked for until
-   * its drop has finished. A hidden bar is only at opacity 0, and a Dimezis blur
-   * at opacity 0 still redraws the whole window into its bitmap on every frame:
-   * under every pushed screen, for the whole of a workout. Set during
-   * render on the way up, so the blur is there before the 160 ms delay ends.
-   */
-  const [blurLive, setBlurLive] = useState(visible);
-  if (visible && !blurLive) setBlurLive(true);
 
   const shown = useSharedValue(visible ? 1 : 0);
   useEffect(() => {
     shown.value = visible
-      ? withDelay(160, withTiming(1, { duration: 620, easing: RISE }))
-      : withTiming(0, { duration: 380, easing: DROP }, (finished) => {
-          if (finished) runOnJS(setBlurLive)(false);
-        });
+      ? withDelay(160, withTiming(1, { duration: 420, easing: RISE }))
+      : withTiming(0, { duration: 380, easing: DROP });
   }, [shown, visible]);
-
-  /* The blob's two edges, each on its own clock. See the file header. */
-  const slots = useMemo(() => navSlots(sections), [sections]);
-  const centre = (slots[active] ?? 0) * width;
-  const left = useSharedValue(centre - BLOB_HALF);
-  const right = useSharedValue(centre + BLOB_HALF);
-  const activeIndex = sections.indexOf(active);
-  const previous = useSharedValue(activeIndex);
-  const placed = useRef(false);
-  useEffect(() => {
-    if (width === 0) return;
-    /* The first measurement places the blob; only later changes travel. */
-    if (!placed.current) {
-      placed.current = true;
-      left.value = centre - BLOB_HALF;
-      right.value = centre + BLOB_HALF;
-      previous.value = activeIndex;
-      return;
-    }
-    const movingRight = activeIndex > previous.value;
-    const lead = { duration: 360, easing: LIQUID };
-    const trail = { duration: 560, easing: LIQUID };
-    left.value = movingRight
-      ? withDelay(60, withTiming(centre - BLOB_HALF, trail))
-      : withTiming(centre - BLOB_HALF, lead);
-    right.value = movingRight
-      ? withTiming(centre + BLOB_HALF, lead)
-      : withDelay(60, withTiming(centre + BLOB_HALF, trail));
-    previous.value = activeIndex;
-  }, [activeIndex, centre, left, previous, right, width]);
-
-  const centres = useMemo(
-    () => sections.map((s) => (slots[s] ?? 0) * width),
-    [sections, slots, width],
-  );
 
   const barStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, shown.value * 1.4),
-    transform: [{ translateY: (1 - shown.value) * 130 }, { scale: 0.92 + 0.08 * shown.value }],
+    transform: [{ translateY: (1 - shown.value) * (nav.height + nav.addLift + 40) }],
   }));
 
-  const blobStyle = useAnimatedStyle(() => ({
-    left: left.value,
-    width: right.value - left.value,
-  }));
+  const [first, ...rest] = sections;
 
   return (
     <Animated.View
       pointerEvents={visible ? 'box-none' : 'none'}
+      // Tall enough to hold the raised `Add` INSIDE its bounds: Android does not
+      // deliver a touch to the part of a child that hangs outside its parent, so
+      // a circle overflowing the bar would be dead along its top third. The strip
+      // itself is drawn below that clearance; the clearance passes touches through.
       style={[
         {
           position: 'absolute',
-          left: 12,
-          right: 12,
-          bottom: NAV_BOTTOM + insets.bottom,
-          height: NAV_HEIGHT,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: nav.addLift + nav.height + insets.bottom,
         },
         barStyle,
       ]}
@@ -182,56 +128,52 @@ function NavBarComponent({ sections, active, visible: onRoute, onSelect }: NavBa
       <View
         style={{
           position: 'absolute',
-          top: 0,
           left: 0,
           right: 0,
           bottom: 0,
-          borderRadius: 30,
+          top: nav.addLift,
+          backgroundColor: nav.fill,
+          borderTopWidth: 1,
+          borderTopColor: palette.hairline,
+        }}
+      />
+      <View
+        pointerEvents="box-none"
+        style={{
+          marginTop: nav.addLift,
+          height: nav.height,
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          justifyContent: 'space-around',
+          paddingHorizontal: 32,
         }}
       >
-        <BlurGate.Provider value={blurLive}>
-          <GlassBar radius={30} style={{ flex: 1 }}>
-            <View style={{ flex: 1 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-              {width > 0 ? (
-                <Animated.View
-                  style={[
-                    {
-                      position: 'absolute',
-                      top: 9,
-                      bottom: 9,
-                      borderRadius: 22,
-                      borderWidth: 1,
-                      borderColor: tint(0.3),
-                      backgroundColor: tint(0.18),
-                    },
-                    blobStyle,
-                  ]}
-                />
-              ) : null}
-            </View>
-          </GlassBar>
-        </BlurGate.Provider>
+        {first ? (
+          <NavItem
+            section={first}
+            label={t(LABEL[first])}
+            active={first === active}
+            onSelect={onSelect}
+          />
+        ) : null}
+        <AddButton label={t('Add')} spoken={t('Add an amount')} onPress={onAdd} />
+        {rest.map((section) => (
+          <NavItem
+            key={section}
+            section={section}
+            label={t(LABEL[section])}
+            active={section === active}
+            onSelect={onSelect}
+          />
+        ))}
       </View>
-
-      {width > 0
-        ? sections.map((section, i) => (
-            <NavItem
-              key={section}
-              section={section}
-              label={t(LABEL[section])}
-              active={section === active}
-              centre={centres[i]}
-              onSelect={onSelect}
-            />
-          ))
-        : null}
     </Animated.View>
   );
 }
 
 /**
- * Memoized, and handed the section rather than a bound closure, so the
- * items only re-render when one of them changes state.
+ * Memoised, and handed the section rather than a bound closure, so the items
+ * only re-render when one of them changes state.
  */
 export const NavBar = memo(NavBarComponent);
 
@@ -239,82 +181,129 @@ const NavItem = memo(function NavItem({
   section,
   label,
   active,
-  centre,
   onSelect,
 }: {
   section: SectionTab;
   label: string;
   active: boolean;
-  centre: number;
   onSelect: (tab: SectionTab) => void;
 }) {
-  const glyph = GLYPH[section];
-  const on = useSharedValue(active ? 1 : 0);
-  useEffect(() => {
-    on.value = withTiming(active ? 1 : 0, {
-      duration: 420,
-      easing: Easing.bezier(0.34, 1.56, 0.64, 1),
-    });
-  }, [active, on]);
-  const iconStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -on.value }, { scale: 1 + 0.1 * on.value }],
-  }));
-
+  const color = active ? palette.acc : palette.inkMuted;
   return (
     <BubblePressable
       onPress={() => onSelect(section)}
-      radius={22}
+      radius={18}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={label}
       style={{
-        position: 'absolute',
-        top: 0,
-        left: centre - 32,
-        width: 64,
-        height: NAV_HEIGHT,
-        borderRadius: 22,
+        minWidth: 72,
+        height: nav.height - 1,
+        paddingTop: ITEM_TOP,
         alignItems: 'center',
-        justifyContent: 'flex-end',
-        paddingBottom: LABEL_BOTTOM,
+        gap: 4,
       }}
     >
-      <Animated.View style={iconStyle}>
-        <MaterialSymbol
-          name={glyph}
-          size={25}
-          color={active ? palette.acc : palette.inkMuted}
-          filled={active}
-        />
-      </Animated.View>
-      <NavLabel label={label} active={active} />
+      <View
+        style={{
+          width: 56,
+          height: 30,
+          borderRadius: 15,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: active ? tint(0.16) : 'transparent',
+        }}
+      >
+        <Icon name={GLYPH[section]} size={24} color={color} />
+      </View>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.15}
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+        style={{
+          fontFamily: active ? fonts.uiSemibold : fonts.uiMedium,
+          fontSize: 12.5,
+          lineHeight: 16,
+          color,
+        }}
+      >
+        {label}
+      </Text>
     </BubblePressable>
   );
 });
 
 /**
- * The name under a glyph. Wider than the 64 dp item (the Russian `Тренировка`
- * is ~70 dp at 12.5) and centred on it: with two slots half a bar apart there
- * is room for far longer. Not clipped, not shrunk — 12.5 is the floor.
+ * The raised `Add`: a 56 dp gradient circle in a 6 dp collar of the page
+ * colour, so it reads as cut out of the bar rather than resting on it, and the
+ * word under it at the same baseline as the two section names.
  */
-function NavLabel({ label, active }: { label: string; active: boolean }) {
+function AddButton({
+  label,
+  spoken,
+  onPress,
+}: {
+  label: string;
+  spoken: string;
+  onPress: () => void;
+}) {
+  const ring = nav.addSize + nav.ring * 2;
   return (
-    <Text
-      numberOfLines={1}
-      maxFontSizeMultiplier={1.15}
-      importantForAccessibility="no"
-      accessibilityElementsHidden
+    <BubblePressable
+      onPress={onPress}
+      radius={18}
+      bubbleColor={palette.onAcc}
+      accessibilityRole="button"
+      accessibilityLabel={spoken}
       style={{
-        marginTop: 3,
-        width: 84,
-        textAlign: 'center',
-        fontSize: 12.5,
-        lineHeight: LABEL_LINE,
-        fontWeight: '600',
-        color: active ? palette.acc : palette.inkMuted,
+        minWidth: 72,
+        // The circle's centre sits `addLift` above where a section glyph's top
+        // is (8 dp into the bar); its collar adds `ring` all round.
+        marginTop: ITEM_TOP - nav.addLift - nav.ring,
+        alignItems: 'center',
       }}
     >
-      {label}
-    </Text>
+      <View
+        style={{
+          width: ring,
+          height: ring,
+          borderRadius: ring / 2,
+          backgroundColor: palette.bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: nav.addSize,
+            height: nav.addSize,
+            borderRadius: nav.addSize / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <GradientFill />
+          <Icon name="plus" size={26} color={palette.onAcc} />
+        </View>
+      </View>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.15}
+        importantForAccessibility="no"
+        accessibilityElementsHidden
+        style={{
+          // Onto the section names' baseline: their label starts at
+          // ITEM_TOP + 30 + 4; this one would start at the collar's foot.
+          marginTop: ITEM_TOP + 34 - (ITEM_TOP - nav.addLift + nav.addSize + nav.ring),
+          fontFamily: fonts.uiSemibold,
+          fontSize: 12.5,
+          lineHeight: 16,
+          color: palette.ink,
+        }}
+      >
+        {label}
+      </Text>
+    </BubblePressable>
   );
 }

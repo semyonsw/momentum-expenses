@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import { translatedKeys } from './i18n';
-
 /**
  * The 2.9 redesign's vocabulary (§6): one name per thing, everywhere. The
  * assistant is the "AI coach" (Google Gemini is only the provider, named where
@@ -51,25 +49,5 @@ describe('2.9 redesign: vocabulary', () => {
       });
     }
     expect(found).toEqual([]);
-  });
-
-  it('the renamed strings are in Russian, and the old keys are gone', () => {
-    const keys = translatedKeys();
-    for (const key of [
-      'Account',
-      'Edit account',
-      'Move money between accounts',
-      'Switch to this account',
-      'Open the AI coach',
-      'AI coach · Workout',
-      'AI coach · Tasks',
-      'AI coach · Finance',
-      'The AI coach is overloaded right now. Try again in a minute.',
-      'Ask the AI coach for a summary',
-      'AI coach · from these figures only',
-    ])
-      expect(keys).toContain(key);
-    for (const key of ['Subsection', 'AI assistant', 'Open the AI assistant', 'AI · Expenses'])
-      expect(keys).not.toContain(key);
   });
 });

@@ -92,7 +92,7 @@ beforeEach(() => {
   useAi.setState({ ...sanitizeAi({}), pending: false, retrying: false });
   useAi.getState().markReady(500);
   useSettings.getState().resetToDefaults();
-  useSettings.getState().setLanguage('en');
+  useSettings.setState({ language: 'en' });
   useMoney.setState({
     categories: CATEGORIES,
     amounts: [],

@@ -40,7 +40,7 @@ import type { ID } from '../../types/models';
  */
 export const CONTEXT_CAP = 400_000;
 
-export const LANGUAGE_NAME: Record<Language, string> = { ru: 'Russian', en: 'English' };
+export const LANGUAGE_NAME: Record<Language, string> = { en: 'English' };
 
 export interface ExpensesContextInput {
   amounts: readonly Amount[];
