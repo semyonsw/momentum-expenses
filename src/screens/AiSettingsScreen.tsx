@@ -1,15 +1,17 @@
 /**
- * AiSettingsScreen — `Settings → AI assistant`: the key, the model, the test.
+ * AiSettingsScreen — `Settings → AI coach`: the key, the model, the test (3.1).
  *
- *   SETTINGS
- *   AI assistant
- *   [✦ Connect a Google AI key to use AI in your finances.]   ← came from the section
- *   [✓ Connected · gemini-3.8-flash · tested 18:44 · 0.8 s   Disconnect]
- *   PROVIDER   [ Google Gemini | OpenAI soon | Claude soon ]
- *   API KEY    [ AIza…                          ✕  Paste ]
- *   MODEL      [ gemini-3.8-flash   Fast · recommended  ⌄ ]
- *   WHAT IT READS
- *                                              ( ✦ Test & connect )
+ *   ‹ Back
+ *   AI coach
+ *   ╭ ✓ Connected                                  ╮   ← status, with Disconnect
+ *   │ gemini-3.8-flash · tested 18:44 · 0.8 s      │
+ *   ╰ Disconnect                                   ╯
+ *   Provider   [ Google Gemini | OpenAI soon | Claude soon ]
+ *   Google AI key
+ *   [ AIza…                                      ]
+ *   (Paste) (Clear)
+ *   Model      [ gemini-3.8-flash      Recommended › ]
+ *   (                 Test key                    )   ← in the flow, the one primary
  *
  * ── THE KEY IS TESTED BEFORE IT IS KEPT ────────────────────────────────────
  *
@@ -19,32 +21,40 @@
  * backup could read — and on a failed test the field still holds what was typed,
  * with Google's own reason under it, so fixing one character is one character.
  *
+ * ── 3.1: LABELS, AND THE BUTTON IN THE FLOW ────────────────────────────────
+ *
+ * The field has a visible label above it (`Google AI key`) rather than a kicker
+ * and a placeholder; `Paste` and `Clear` are labelled pills under it rather than
+ * a ✕ glyph inside it; `Disconnect` is the coral word that opens the danger
+ * confirm. `Test key` was a floating pill over the scroll; it is now the full-
+ * width primary at the foot of the form, where the eye lands after the field.
+ *
  * ── REACHED FROM THE SECTION, IT GOES BACK TO THE CHAT ─────────────────────
  *
- * Tapping the sparkle without a key lands here with a line saying what the key
- * is for, and the ready screen's button is `Open the Finance AI coach` — it
- * opens the chat, and asks the chip's question if a chip was what was tapped.
- * Connecting a key is a detour on the way to a question, not a destination.
+ * Tapping the AI coach without a key lands here with a line saying what the key
+ * is for, and the ready screen's button is `Open the Finance AI coach` — it opens
+ * the chat, and asks the chip's question if a chip was what was tapped.
  *
  * Only Google is live. OpenAI and Claude are drawn, disabled, with `soon`: the
- * control is where it will be, and a screen that grew a provider row later would
- * be a screen that moved under the user.
+ * control is where it will be.
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { KeyboardAwareScrollView } from '../components/KeyboardAware';
 import { AiTestOverlay } from '../components/AiTestOverlay';
 import { BubblePressable } from '../components/bubbles';
+import { DangerTextButton, PrimaryButton, SecondaryButton } from '../components/buttons';
 import { ConfirmSheet } from '../components/ConfirmSheet';
-import { CommitMark, FloatingAction, GlassSurface, Lamps } from '../components/glass';
+import { Lamps } from '../components/glass';
 import { Icon } from '../components/Icon';
 import { pressedStyle } from '../components/motion';
-import { Kicker } from '../components/primitives';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { Caption, FieldLabel, SettingsTextField } from '../components/SettingsFields';
 import { Sheet } from '../components/Sheet';
+import { Card, ListRow } from '../components/ui';
 import { useLanguage, useT } from '../hooks/useT';
 import { DEFAULT_MODEL, checkKeyShape, maskKey } from '../lib/ai/gemini';
 import { getKey } from '../lib/ai/secureKey';
@@ -53,7 +63,7 @@ import { formatClockTime } from '../lib/days';
 import { tap } from '../lib/feedback';
 import { disconnect, listModels, testKey } from '../state/aiActions';
 import { useAi } from '../state/aiStore';
-import { danger, glass, glassTier, palette, radius, tint } from '../theme/tokens';
+import { danger, fonts, gutter, palette, radius, soft } from '../theme/tokens';
 
 /** How long the testing overlay stays up at the least, so its steps can be read. */
 const MIN_TEST_MS = 2500;
@@ -196,11 +206,17 @@ export function AiSettingsScreen({ fromSection, onBack, onOpenChat }: AiSettings
     .filter(Boolean)
     .join(' · ');
 
-  const wellBorder = error
-    ? 'rgba(224,115,95,0.55)'
-    : typed !== ''
-      ? glass.greenEdge
-      : glassTier.well.border;
+  const statusLine = ready
+    ? { title: t('Connected'), detail: testedLine, tone: 'accent' as const }
+    : status === 'error'
+      ? { title: t('Key failed the test'), detail: lastError ?? '', tone: 'coral' as const }
+      : status === 'testing'
+        ? { title: t('Testing…'), detail: '', tone: 'muted' as const }
+        : {
+            title: t('Not connected'),
+            detail: t('Add a key below to turn it on.'),
+            tone: 'muted' as const,
+          };
 
   return (
     <View className="flex-1 bg-bg">
@@ -210,202 +226,141 @@ export function AiSettingsScreen({ fromSection, onBack, onOpenChat }: AiSettings
 
       <KeyboardAwareScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 140 }}
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingTop: 8,
+          paddingBottom: 40,
+          gap: 20,
+        }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {fromSection && !ready ? (
-          <GlassSurface tier="well" radius={radius.row} flat className="mx-lg mt-lg">
-            <View className="flex-row items-center px-lg py-md">
-              <Icon name="sparkle" size={16} color={palette.greenBright} />
-              <Text className="ml-sm flex-1 text-label text-ink">
-                {t('Connect a Google AI key to use AI in your finances.')}
-              </Text>
-            </View>
-          </GlassSurface>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{ fontFamily: fonts.ui, fontSize: 15, lineHeight: 20, color: palette.ink }}
+          >
+            {t('Connect a Google AI key to use AI in your finances.')}
+          </Text>
         ) : null}
 
-        {ready ? (
-          <GlassSurface tier="lit" radius={radius.card} shadow="e1" flat className="mx-lg mt-lg">
-            <View className="flex-row items-center p-lg">
-              <CommitMark size={36} glyph={17} />
-              <View className="ml-md flex-1">
-                <Text className="text-body font-medium text-ink">{t('Connected')}</Text>
-                <Text
-                  numberOfLines={1}
-                  style={{ fontFamily: 'monospace' }}
-                  className="mt-[2px] text-[12.5px] tabular-nums text-ink-muted"
-                >
-                  {testedLine}
-                </Text>
-              </View>
-              <BubblePressable
+        {/* THE STATUS LINE: whether it works, and the one way to turn it off. */}
+        <Card tone={ready ? 'accent' : 'default'} style={{ gap: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {ready ? <Icon name="check" size={16} color={palette.acc} /> : null}
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{
+                fontFamily: fonts.uiSemibold,
+                fontSize: 15,
+                lineHeight: 20,
+                color:
+                  statusLine.tone === 'accent'
+                    ? palette.acc
+                    : statusLine.tone === 'coral'
+                      ? danger
+                      : palette.ink,
+              }}
+            >
+              {statusLine.title}
+            </Text>
+          </View>
+          {statusLine.detail ? (
+            <Text
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.3}
+              style={{
+                fontFamily: ready ? 'monospace' : fonts.ui,
+                fontSize: 13,
+                lineHeight: 18,
+                color: palette.inkMuted,
+              }}
+            >
+              {statusLine.detail}
+            </Text>
+          ) : null}
+          {ready ? (
+            <View style={{ marginTop: 4 }}>
+              {/* Coral, like every door into a destructive confirm; the sheet asks. */}
+              <DangerTextButton
+                label={t('Disconnect')}
                 onPress={() => setConfirmingDisconnect(true)}
-                radius="pill"
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('Disconnect')}
-                style={(state) => [
-                  pressedStyle(state),
-                  { height: 44, justifyContent: 'center', paddingLeft: 8 },
-                ]}
-              >
-                {/* Muted, like every way into a destructive confirm (U19); the
-                    coral is on the sheet it opens. */}
-                <Text className="text-label font-semibold text-ink-muted">
-                  {`${t('Disconnect')}…`}
-                </Text>
-              </BubblePressable>
+              />
             </View>
-          </GlassSurface>
-        ) : null}
+          ) : null}
+        </Card>
 
-        <Kicker className="mx-lg mb-sm mt-xl">{t('Provider')}</Kicker>
-        <ProviderControl />
+        <View>
+          <FieldLabel>{t('Provider')}</FieldLabel>
+          <ProviderControl />
+        </View>
 
-        <Kicker className="mx-lg mb-sm mt-xl">{t('API key')}</Kicker>
-        <View
-          style={{
-            height: 56,
-            borderRadius: radius.row,
-            borderWidth: 1,
-            borderColor: wellBorder,
-            backgroundColor: glassTier.well.tint,
-          }}
-          className="mx-lg flex-row items-center pl-lg pr-sm"
-        >
-          <TextInput
+        <View>
+          <FieldLabel>{t('Google AI key')}</FieldLabel>
+          <SettingsTextField
+            label={t('Google AI key')}
             value={keyInput}
             onChangeText={(value) => {
               setKeyInput(value);
               setError(null);
             }}
             placeholder={ready ? t('A new key replaces the one in use') : 'AIza…'}
-            placeholderTextColor={palette.inkFaint}
+            monospace
+            invalid={error != null}
             autoCorrect={false}
             autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
             importantForAutofill="no"
-            accessibilityLabel={t('API key')}
-            style={{
-              flex: 1,
-              fontFamily: 'monospace',
-              fontSize: 14,
-              color: palette.ink,
-              padding: 0,
-            }}
           />
-          {keyInput !== '' ? (
-            <BubblePressable
-              onPress={() => {
-                setKeyInput('');
-                setError(null);
-              }}
-              radius="pill"
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t('Clear the key')}
-              style={(state) => [
-                pressedStyle(state),
-                { height: 36, width: 36, alignItems: 'center', justifyContent: 'center' },
-              ]}
-            >
-              <Icon name="x" size={16} color={palette.inkFaint} />
-            </BubblePressable>
+          {canPaste || keyInput !== '' ? (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              {canPaste ? (
+                <SecondaryButton label={t('Paste')} onPress={() => void paste()} />
+              ) : null}
+              {keyInput !== '' ? (
+                <SecondaryButton
+                  label={t('Clear')}
+                  accessibilityLabel={t('Clear the key')}
+                  onPress={() => {
+                    setKeyInput('');
+                    setError(null);
+                  }}
+                />
+              ) : null}
+            </View>
           ) : null}
-          {canPaste ? (
-            <BubblePressable
-              onPress={() => void paste()}
-              radius="pill"
-              accessibilityRole="button"
-              accessibilityLabel={t('Paste')}
-              style={(state) => [
-                pressedStyle(state),
-                {
-                  height: 34,
-                  marginLeft: 4,
-                  paddingHorizontal: 14,
-                  justifyContent: 'center',
-                  borderRadius: radius.pill,
-                  borderWidth: 1,
-                  borderColor: glass.greenEdge,
-                  backgroundColor: glass.green,
-                },
-              ]}
-            >
-              <Text className="text-label font-semibold text-green-bright">{t('Paste')}</Text>
-            </BubblePressable>
-          ) : null}
+          {error ? (
+            <Caption tone="coral">{`${t('That key didn’t work.')} ${error}`}</Caption>
+          ) : (
+            <Caption>{t('Get one in Google AI Studio. It stays on this phone.')}</Caption>
+          )}
         </View>
 
-        {error ? (
-          <View className="mx-lg mt-sm flex-row">
-            <View style={{ marginTop: 2 }}>
-              <Icon name="x" size={14} color={danger} />
-            </View>
-            <View className="ml-sm flex-1">
-              <Text className="text-label font-medium text-ink">{t('That key didn’t work.')}</Text>
-              <Text className="mt-[2px] text-label text-ink-muted">{error}</Text>
-            </View>
-          </View>
-        ) : null}
+        <View>
+          <FieldLabel>{t('Model')}</FieldLabel>
+          <Card padding={14} style={{ paddingVertical: 0 }}>
+            <ListRow
+              title={model}
+              value={model === DEFAULT_MODEL ? t('Recommended') : undefined}
+              valueTone="muted"
+              divider={false}
+              accessibilityLabel={`${t('Model')}: ${model}`}
+              onPress={openModels}
+            />
+          </Card>
+          <Caption>
+            {t('Reads amounts, categories and budgets. Changes nothing until you tap Apply.')}
+          </Caption>
+        </View>
 
-        <Text className="mx-lg mt-sm text-label text-ink-faint">
-          {t(
-            'Create one in Google AI Studio → Get API key. It is stored on this phone only and sent to nobody but Google.',
-          )}
-        </Text>
-
-        <Kicker className="mx-lg mb-sm mt-xl">{t('Model')}</Kicker>
-        <BubblePressable
-          onPress={openModels}
-          radius={radius.row}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('Model')}: ${model}`}
-          style={(state) => [
-            pressedStyle(state),
-            {
-              marginHorizontal: 16,
-              height: 56,
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: 16,
-              borderRadius: radius.row,
-              borderWidth: 1,
-              borderColor: glassTier.card.border,
-              backgroundColor: glassTier.card.tint,
-            },
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            style={{ fontFamily: 'monospace', fontSize: 14 }}
-            className="flex-1 text-ink"
-          >
-            {model}
-          </Text>
-          {model === DEFAULT_MODEL ? (
-            <Text className="mr-sm text-label text-ink-faint">{t('Fast · recommended')}</Text>
-          ) : null}
-          <Icon name="chevron-down" size={16} color={palette.inkFaint} />
-        </BubblePressable>
-
-        <Kicker className="mx-lg mb-sm mt-xl">{t('What it reads')}</Kicker>
-        <Text className="mx-lg text-label text-ink-muted">
-          {t(
-            'Only your amounts, categories, accounts and budgets, summarised on the phone first. Nothing is changed until you press Apply.',
-          )}
-        </Text>
+        <PrimaryButton
+          label={ready && typed === '' ? t('Test again') : t('Test key')}
+          icon="sparkle"
+          disabled={!canTest}
+          onPress={() => void runTest()}
+        />
       </KeyboardAwareScrollView>
-
-      <FloatingAction
-        label={ready && typed === '' ? t('Test again') : t('Test & connect')}
-        icon="sparkle"
-        asleep={!canTest}
-        bottom={28}
-        onPress={() => void runTest()}
-      />
 
       {pickingModel ? (
         <Sheet title={t('Model')} onDismiss={() => setPickingModel(false)}>
@@ -424,20 +379,40 @@ export function AiSettingsScreen({ fromSection, onBack, onOpenChat }: AiSettings
                 accessibilityLabel={id}
                 style={(state) => [
                   pressedStyle(state),
-                  { height: 52, flexDirection: 'row', alignItems: 'center' },
+                  {
+                    minHeight: 52,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    borderBottomWidth: 1,
+                    borderBottomColor: palette.hairline,
+                  },
                 ]}
               >
                 <Text
                   numberOfLines={1}
-                  style={{ fontFamily: 'monospace', fontSize: 14 }}
-                  className={['flex-1', id === model ? 'text-green-bright' : 'text-ink'].join(' ')}
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    flex: 1,
+                    fontFamily: id === model ? fonts.uiSemibold : fonts.ui,
+                    fontSize: 15,
+                    color: id === model ? palette.acc : palette.ink,
+                  }}
                 >
                   {id}
                 </Text>
-                {id === model ? <Icon name="check" size={16} color={palette.greenBright} /> : null}
+                {id === model ? <Icon name="check" size={16} color={palette.acc} /> : null}
               </BubblePressable>
             ))}
-          <Text className="mb-sm mt-sm text-label text-ink-faint">
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{
+              marginVertical: 10,
+              fontFamily: fonts.ui,
+              fontSize: 13,
+              lineHeight: 18,
+              color: palette.inkMuted,
+            }}
+          >
             {ready
               ? models == null
                 ? t('Asking Google which models this key can use…')
@@ -480,10 +455,10 @@ export function AiSettingsScreen({ fromSection, onBack, onOpenChat }: AiSettings
 }
 
 /**
- * The provider row: Google lit, the other two drawn where they will be.
+ * The provider row: Google chosen, the other two drawn where they will be.
  *
  * Not `Segmented`: that control's segments are all choosable, and two of these
- * three are not. The lit thumb is the tab bar's recipe.
+ * three are not. The chosen one is the same filled light pill `Segmented` uses.
  */
 function ProviderControl() {
   const t = useT();
@@ -496,8 +471,14 @@ function ProviderControl() {
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={t('Provider')}
-      style={{ backgroundColor: glass.sunken, borderRadius: radius.pill }}
-      className="mx-lg h-hit flex-row items-center border border-hairline p-xs"
+      style={{
+        height: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 4,
+        borderRadius: radius.pill,
+        backgroundColor: soft.fillStrong,
+      }}
     >
       {options.map((option) => (
         <View
@@ -505,31 +486,38 @@ function ProviderControl() {
           accessibilityRole="radio"
           accessibilityState={{ selected: option.live, disabled: !option.live }}
           accessibilityLabel={option.live ? option.label : `${option.label}, ${t('soon')}`}
-          style={[
-            { flex: option.live ? 1.4 : 1, height: 36, borderRadius: radius.pill },
-            option.live
-              ? {
-                  borderWidth: 1,
-                  borderColor: tint(0.28),
-                  backgroundColor: tint(0.16),
-                }
-              : null,
-          ]}
-          className="flex-row items-center justify-center"
+          style={{
+            flex: option.live ? 1.4 : 1,
+            height: 36,
+            borderRadius: radius.pill,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 4,
+            backgroundColor: option.live ? palette.ink : 'transparent',
+          }}
         >
           <Text
             numberOfLines={1}
-            className={[
-              'text-label',
-              option.live ? 'font-semibold text-green-bright' : 'font-medium text-ink-faint',
-            ].join(' ')}
+            maxFontSizeMultiplier={1.2}
+            style={{
+              fontFamily: option.live ? fonts.uiSemibold : fonts.uiMedium,
+              fontSize: 14,
+              lineHeight: 18,
+              color: option.live ? '#06120A' : palette.inkFaint,
+            }}
           >
             {option.label}
           </Text>
           {option.live ? null : (
             <Text
-              style={{ fontSize: 12.5, letterSpacing: 0.9, marginLeft: 4 }}
-              className="font-semibold uppercase text-ink-faint"
+              maxFontSizeMultiplier={1.2}
+              style={{
+                fontFamily: fonts.ui,
+                fontSize: 12.5,
+                lineHeight: 16,
+                color: palette.inkFaint,
+              }}
             >
               {t('soon')}
             </Text>

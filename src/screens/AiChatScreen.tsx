@@ -1,59 +1,73 @@
 /**
- * AiChatScreen — the conversation with the assistant about the money.
+ * AiChatScreen — the conversation with the AI coach about the money (3.1).
  *
- *   ‹  AI COACH · FINANCE                            +
- *      Reads your amounts on this phone
- *   ─────────────────────────────────────────────────
- *                        Summarize the last 5 months ▸
- *   GEMINI
- *   [ LAST 5 MONTHS · 412 AMOUNTS  spent 1.2M · … ]
- *   ─────────────────────────────────────────────────
- *   [Last 5 months] [Where did June go?] [Where …] →
- *   ( Ask, or say what you spent…                    ➤ )
+ *   ‹ Back                      (⟲ Past chats) (+ New chat)
+ *   (✦) AI coach
+ *       Reads your amounts on this phone
+ *                              Where did November go? ▸
+ *   ╭ November came to 61,400 AMD…                    ╮
+ *   │ Food            22.8k  ▬▬▬▬▬▬▬▬▬▬▬▬            │  ← one card per answer
+ *   ╰─────────────────────────────────────────────────╯
+ *   ╭ Suggested changes … ( ✓ Apply )  Discard        ╮  ← its own, lit
+ *   [Last 5 months] [Where to cut back] [App guide] →
+ *   ( Ask, or say what you spent…          (↑ Send) )
  *
  * ── IT SAYS WHAT IT READS ──────────────────────────────────────────────────
  *
- * The context sent with a question is the money log alone. The kicker names the
- * section and the line under it names what is read, so there is never a question
- * about what the assistant can see.
+ * The context sent with a question is the money log alone, and the line under
+ * the title says so, so there is never a question about what it can see.
+ *
+ * ── A REAL HEADER, AND EVERY BUTTON SAYS ITS WORD ──────────────────────────
+ *
+ * 3.0's top was a glass bar with three bare circles (‹, ⟲, +) and a kicker for a
+ * title. 3.1 uses the pushed screens' `ScreenHeader`: `‹ Back`, the labelled
+ * pills `Past chats` and `New chat`, and `AI coach` at page-title size beside the
+ * assistant's own orb (never the theme's — see `AiOrb`). The send button is the
+ * word `Send` on the gradient, not a chevron in a circle. The pills appear only
+ * when they can do something (an archive to open, a chat to file) and never
+ * while an answer is on its way — it would land in a new, empty chat.
  *
  * ── THE SCREEN IS COMPOSITION ──────────────────────────────────────────────
  *
  * Every decision is elsewhere: what is sent and what the answer means is
- * `state/aiActions.ts` over `lib/ai/`, and how a block is drawn is
- * `components/AiBlocks.tsx`. This file lays them out, keeps the list scrolled to
- * the newest message, and owns one piece of state — the draft in the composer.
+ * `state/aiActions.ts` over `lib/ai/`, how blocks group into cards is
+ * `lib/aiChatLayout.ts`, and how a block is drawn is `components/AiBlocks.tsx`.
+ * This file lays them out, keeps the list scrolled to the newest message, and
+ * owns one piece of state — the draft in the composer.
  *
  * A changes card's `Apply` goes to the shell rather than straight to the store,
  * because the toast that says what happened — with its Undo — has to be raised
- * by something that outlives this screen. Deleting a past chat raises
- * the same toast (`onToast`): the ✕ acts at once and Undo puts the chat back
- * where it was, messages and suggestions and all (U14).
+ * by something that outlives this screen. Deleting a past chat raises the same
+ * toast (`onToast`): `Delete` acts at once and Undo puts the chat back where it
+ * was, messages and suggestions and all (U14).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Animated, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SparkleCircle } from '../components/AiEntryCard';
-import { ErrorAnswer, SummaryCard, TextAnswer, Typing, UserBubble } from '../components/AiBlocks';
+import { AnswerCard, ErrorAnswer, Typing, UserBubble } from '../components/AiBlocks';
 import { AiChangesCard } from '../components/AiChangesCard';
+import { AiOrb } from '../components/AiOrb';
 import { BubblePressable } from '../components/bubbles';
+import { GradientFill, TextButton } from '../components/buttons';
 import { Sheet } from '../components/Sheet';
-import { GlassBar, GlassSurface, Lamps, type ToastAction } from '../components/glass';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { Card, Chip, ListRow, SectionHeading } from '../components/ui';
+import { Lamps, type ToastAction } from '../components/glass';
 import { Icon } from '../components/Icon';
 import { Stagger, pressedStyle } from '../components/motion';
 import { useAiPrompts } from '../hooks/useAiPrompts';
 import { useFollow, useKeyboardOverlap } from '../hooks/useKeyboard';
 import { useLanguage, usePlural, useT } from '../hooks/useT';
+import { groupAnswerBlocks } from '../lib/aiChatLayout';
 import { dayKey, formatShortDay } from '../lib/days';
 import { tap } from '../lib/feedback';
 import { liftedBottom } from '../lib/keyboard';
 import { discardChanges, expensesContext, sendMessage } from '../state/aiActions';
 import { useAi, type AiMessage } from '../state/aiStore';
-import { glassTier, gradientFill, motion, palette, radius } from '../theme/tokens';
+import { fonts, gutter, motion, palette, radius, soft } from '../theme/tokens';
 
 /** The composer's line, and how many lines it shows before it scrolls inside. */
 const COMPOSER_LINE = 22;
@@ -63,10 +77,10 @@ const COMPOSER_GAP = 12;
 
 /** What the screen says about itself, in English keys. */
 const META = {
-  kicker: 'AI coach · Finance',
+  title: 'AI coach',
   line: 'Reads your amounts on this phone',
-  title: 'Ask about your money',
-  body: 'Reads your amounts by day and month, with categories. Whole-month amounts like rent are counted per month, never per day. Say what you spent or earned and it will log it once you tap Apply. The mic on your keyboard works here too.',
+  emptyTitle: 'Ask about your money',
+  emptyLine: 'Or say what you spent, and tap Apply to log it.',
   placeholder: 'Ask, or say what you spent…',
 };
 
@@ -119,7 +133,7 @@ export function AiChatScreen({
     const count = expensesContext().count;
     return t('Reading {count} {noun} of amounts…', {
       count,
-      noun: plural(count, { one: t('month'), few: 'месяца', many: t('months') }),
+      noun: plural(count, { one: t('month'), many: t('months') }),
     });
   }, [pending, plural, t]);
 
@@ -140,7 +154,7 @@ export function AiChatScreen({
   const startNew = () => useAi.getState().clearChat();
 
   /** The pill's resting height — one line. It grows to four (`Composer`). */
-  const composerHeight = 60;
+  const composerHeight = 56;
   /** What the pill measures now, so the thread clears a grown composer too. */
   const [composerDrawn, setComposerDrawn] = useState(composerHeight);
 
@@ -162,48 +176,44 @@ export function AiChatScreen({
   useEffect(() => {
     if (overlap > 0) scrollRef.current?.scrollToEnd({ animated: true });
   }, [overlap]);
-  const chipsHeight = messages.length > 0 ? 44 : 0;
+  const chipsHeight = messages.length > 0 ? 52 : 0;
+
+  const actions = [
+    ...(archived.length > 0 && !pending
+      ? [
+          {
+            key: 'past',
+            label: t('Past chats'),
+            icon: 'history' as const,
+            onPress: () => setShowingHistory(true),
+          },
+        ]
+      : []),
+    ...(messages.length > 0 && !pending
+      ? [
+          {
+            key: 'new',
+            label: t('New chat'),
+            icon: 'plus' as const,
+            accessibilityLabel: t('Start a new chat'),
+            onPress: startNew,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
       <Lamps section="Expenses" />
 
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }}>
-        <GlassBar>
-          <View style={{ paddingTop: insets.top }} className="pb-sm pl-sm pr-md">
-            <View className="h-[56px] flex-row items-center">
-              <RoundButton icon="chevron-left" label={t('Back')} onPress={onBack} />
-              <View className="flex-1 px-sm">
-                <Text
-                  numberOfLines={1}
-                  style={{ letterSpacing: 1.3 }}
-                  className="text-micro font-semibold uppercase text-green-bright"
-                >
-                  {t(meta.kicker)}
-                </Text>
-                <Text numberOfLines={1} className="mt-[2px] text-label text-ink-muted">
-                  {t(meta.line)}
-                </Text>
-              </View>
-              {/* Not while an answer is on its way: it would arrive into the new,
-                  empty chat with no question above it. */}
-              {archived.length > 0 && !pending ? (
-                <View className="mr-sm">
-                  <RoundButton
-                    icon="history"
-                    label={t('Past chats')}
-                    onPress={() => setShowingHistory(true)}
-                  />
-                </View>
-              ) : null}
-              {messages.length > 0 && !pending ? (
-                <RoundButton icon="plus" label={t('Start a new chat')} onPress={startNew} />
-              ) : null}
-            </View>
-          </View>
-        </GlassBar>
-      </View>
+      <ScreenHeader
+        title={t(meta.title)}
+        subtitle={t(meta.line)}
+        onBack={onBack}
+        actions={actions}
+        leading={<AiOrb size={30} glyph={15} />}
+      />
 
       <ScrollView
         ref={scrollRef}
@@ -212,17 +222,17 @@ export function AiChatScreen({
         showsVerticalScrollIndicator={false}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         contentContainerStyle={{
-          paddingTop: insets.top + 64 + 16,
+          paddingTop: 12,
           paddingBottom: composerFoot + composerDrawn + chipsHeight + 24,
-          paddingHorizontal: 16,
-          gap: 14,
+          paddingHorizontal: gutter,
+          gap: 12,
         }}
       >
         {messages.length === 0 && !pending ? (
           <EmptyChat
-            title={t(meta.title)}
-            body={t(meta.body)}
-            prompts={prompts.map((p) => ({ key: p.key, label: p.label, hint: p.hint }))}
+            title={t(meta.emptyTitle)}
+            line={t(meta.emptyLine)}
+            prompts={prompts.map((p) => ({ key: p.key, label: p.label }))}
             onAsk={ask}
           />
         ) : null}
@@ -251,44 +261,30 @@ export function AiChatScreen({
       <Animated.View
         style={{
           position: 'absolute',
-          left: 12,
-          right: 12,
+          left: gutter,
+          right: gutter,
           bottom: restingFoot,
           transform: [{ translateY: lift }],
         }}
         pointerEvents="box-none"
       >
+        {/* The suggestions, above the composer once a chat has started; before
+            that they are the empty state's own list. */}
         {messages.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+            style={{ marginHorizontal: -gutter }}
+            contentContainerStyle={{ gap: 8, paddingBottom: 12, paddingHorizontal: gutter }}
           >
             {prompts.map((p) => (
-              <BubblePressable
+              <Chip
                 key={p.key}
-                onPress={() => ask(p.label)}
-                radius="pill"
-                accessibilityRole="button"
+                label={p.chip}
                 accessibilityLabel={p.label}
-                style={(state) => [
-                  pressedStyle(state),
-                  {
-                    height: 32,
-                    justifyContent: 'center',
-                    paddingHorizontal: 12,
-                    borderRadius: radius.pill,
-                    borderWidth: 1,
-                    borderColor: glassTier.bar.border,
-                    backgroundColor: glassTier.bar.tint,
-                  },
-                ]}
-              >
-                <Text numberOfLines={1} className="text-label text-ink-muted">
-                  {p.chip}
-                </Text>
-              </BubblePressable>
+                onPress={() => ask(p.label)}
+              />
             ))}
           </ScrollView>
         ) : null}
@@ -306,34 +302,71 @@ export function AiChatScreen({
       {showingHistory ? (
         <Sheet title={t('Past chats')} onDismiss={() => setShowingHistory(false)}>
           {archived.length === 0 ? (
-            <Text className="text-body text-ink-muted">{t('No past chats yet.')}</Text>
+            <Text
+              style={{
+                fontFamily: fonts.ui,
+                fontSize: 15,
+                lineHeight: 20,
+                color: palette.inkMuted,
+              }}
+            >
+              {t('No past chats yet.')}
+            </Text>
           ) : null}
           {archived.map((chat, index) => (
             <View
               key={chat.id}
-              className={`flex-row items-center ${index > 0 ? 'border-t border-t-hairline' : ''}`}
-              style={{ minHeight: 60 }}
+              style={{
+                minHeight: 60,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                borderTopWidth: index > 0 ? 1 : 0,
+                borderTopColor: palette.hairline,
+              }}
             >
               <BubblePressable
                 onPress={() => {
                   useAi.getState().openArchived(chat.id);
                   setShowingHistory(false);
                 }}
-                radius={radius.row}
+                radius={radius.inner}
                 accessibilityRole="button"
-                accessibilityLabel={chat.title}
-                style={(state) => [pressedStyle(state), { flex: 1, paddingVertical: 10 }]}
+                accessibilityLabel={t('Open {title}', { title: chat.title })}
+                style={(state) => [
+                  pressedStyle(state),
+                  { flex: 1, minWidth: 0, paddingVertical: 10 },
+                ]}
               >
-                <Text numberOfLines={1} className="text-body text-ink">
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    fontFamily: fonts.uiMedium,
+                    fontSize: 15,
+                    lineHeight: 20,
+                    color: palette.ink,
+                  }}
+                >
                   {chat.title}
                 </Text>
-                <Text className="mt-[2px] text-label text-ink-faint">
+                <Text
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    fontFamily: fonts.ui,
+                    fontSize: 13,
+                    lineHeight: 18,
+                    color: palette.inkMuted,
+                  }}
+                >
                   {`${formatShortDay(dayKey(chat.updatedAt), lang)} · ${t('{count} messages', {
                     count: chat.messages.length,
                   })}`}
                 </Text>
               </BubblePressable>
-              <BubblePressable
+              <TextButton
+                label={t('Delete')}
+                accessibilityLabel={t('Delete chat {title}', { title: chat.title })}
                 onPress={() => {
                   // One tap, and the Undo puts it back exactly (U14) — see
                   // `lib/ai/chatArchive.ts` for why not a confirm.
@@ -344,20 +377,20 @@ export function AiChatScreen({
                     onPress: () => useAi.getState().restoreArchived(deleted),
                   });
                 }}
-                hitSlop={10}
-                radius="pill"
-                accessibilityRole="button"
-                accessibilityLabel={t('Delete chat')}
-                style={(state) => [pressedStyle(state), { padding: 10 }]}
-              >
-                <Icon name="x" size={16} color={palette.inkFaint} />
-              </BubblePressable>
+              />
             </View>
           ))}
-          <Text className="mt-md text-label text-ink-faint">
-            {t(
-              'Past chats are kept on this phone and in your backups. Opening one puts the chat you have open now into this list.',
-            )}
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{
+              marginTop: 12,
+              fontFamily: fonts.ui,
+              fontSize: 13,
+              lineHeight: 18,
+              color: palette.inkMuted,
+            }}
+          >
+            {t('Kept on this phone and in your backups.')}
           </Text>
         </Sheet>
       ) : null}
@@ -387,101 +420,61 @@ function Message({
   }
   return (
     <View style={{ gap: 12 }}>
-      {message.blocks.map((block, index) => {
-        if (block.type === 'text') return <TextAnswer key={index} text={block.text} />;
-        if (block.type === 'summary') return <SummaryCard key={index} block={block} />;
-        return (
+      {groupAnswerBlocks(message.blocks).map((group, index) =>
+        group.kind === 'answer' ? (
+          <AnswerCard key={index} blocks={group.blocks} />
+        ) : (
           <AiChangesCard
             key={index}
-            block={block}
+            block={group.block}
             onApply={onApplyChanges}
             onDiscard={onDiscardChanges}
           />
-        );
-      })}
+        ),
+      )}
     </View>
   );
 }
 
+/** Before the first question: one line, and the suggestions as rows. */
 function EmptyChat({
   title,
-  body,
+  line,
   prompts,
   onAsk,
 }: {
   title: string;
-  body: string;
-  prompts: { key: string; label: string; hint: string }[];
+  line: string;
+  prompts: { key: string; label: string }[];
   onAsk: (text: string) => void;
 }) {
   return (
-    <View className="pt-xl">
-      <SparkleCircle size={56} />
+    <View style={{ paddingTop: 8 }}>
+      <SectionHeading title={title} />
       <Text
-        style={{ fontSize: 30, lineHeight: 34, letterSpacing: -0.9 }}
-        className="mt-lg font-semibold text-ink"
+        maxFontSizeMultiplier={1.3}
+        style={{
+          fontFamily: fonts.ui,
+          fontSize: 14,
+          lineHeight: 20,
+          color: palette.inkMuted,
+          marginBottom: 12,
+        }}
       >
-        {title}
+        {line}
       </Text>
-      <Text className="mt-sm text-body text-ink-muted">{body}</Text>
-      <View className="mt-xl" style={{ gap: 8 }}>
-        {prompts.map((prompt) => (
-          <GlassSurface key={prompt.key} tier="card" radius={radius.row} shadow="e1" flat>
-            <BubblePressable
-              onPress={() => onAsk(prompt.label)}
-              radius={radius.row}
-              accessibilityRole="button"
-              accessibilityLabel={prompt.label}
-              style={(state) => [
-                pressedStyle(state),
-                { height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
-              ]}
-            >
-              <Text numberOfLines={1} className="flex-1 text-body text-ink">
-                {prompt.label}
-              </Text>
-              <Text className="mx-sm text-label text-ink-faint">{prompt.hint}</Text>
-              <Icon name="chevron-right" size={16} color={palette.greenBright} />
-            </BubblePressable>
-          </GlassSurface>
+      <Card padding={14} style={{ paddingVertical: 2 }}>
+        {prompts.map((prompt, index) => (
+          <ListRow
+            key={prompt.key}
+            title={prompt.label}
+            icon="sparkle"
+            divider={index < prompts.length - 1}
+            onPress={() => onAsk(prompt.label)}
+          />
         ))}
-      </View>
+      </Card>
     </View>
-  );
-}
-
-function RoundButton({
-  icon,
-  label,
-  onPress,
-}: {
-  icon: 'chevron-left' | 'plus' | 'history';
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <BubblePressable
-      onPress={onPress}
-      hitSlop={8}
-      radius="pill"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={(state) => [
-        pressedStyle(state),
-        {
-          height: 36,
-          width: 36,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: radius.pill,
-          borderWidth: 1,
-          borderColor: 'rgba(236,241,238,0.07)',
-          backgroundColor: 'rgba(236,241,238,0.055)',
-        },
-      ]}
-    >
-      <Icon name={icon} size={18} color={palette.inkMuted} />
-    </BubblePressable>
   );
 }
 
@@ -498,7 +491,7 @@ function RoundButton({
  *
  * A question about a training block is often two sentences, and a one-line
  * field scrolled the start of it out of sight while it was typed. The field
- * grows 1 → 4 lines (22 each) and then scrolls inside itself; ➤ stays at the
+ * grows 1 → 4 lines (22 each) and then scrolls inside itself; `Send` stays at the
  * bottom of the pill, where the thumb already is. Return now inserts a line
  * break rather than sending: a multi-line field whose return sends cannot hold
  * a second line, and ➤ is right there. The rejected alternative was keeping
@@ -526,10 +519,25 @@ function Composer({
   // One 22 line centred in the resting pill; four of them at most.
   const padY = (height - COMPOSER_LINE) / 2;
   return (
-    <GlassBar radius={radius.navPill}>
+    <View
+      style={{
+        borderRadius: 28,
+        borderWidth: 1,
+        borderColor: 'rgba(236,241,238,0.1)',
+        // Opaque under the 7% wash: the thread scrolls beneath the composer.
+        backgroundColor: palette.bg,
+        overflow: 'hidden',
+      }}
+    >
       <View
-        style={{ minHeight: height }}
-        className="flex-row items-end pl-lg pr-sm"
+        style={{
+          minHeight: height,
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          paddingLeft: 18,
+          paddingRight: 6,
+          backgroundColor: soft.fillStrong,
+        }}
         onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}
       >
         {/*
@@ -547,8 +555,10 @@ function Composer({
           multiline
           scrollEnabled
           accessibilityLabel={placeholder}
+          maxFontSizeMultiplier={1.3}
           style={{
             flex: 1,
+            fontFamily: fonts.ui,
             fontSize: 16,
             lineHeight: COMPOSER_LINE,
             color: palette.ink,
@@ -564,10 +574,11 @@ function Composer({
           <SendButton live={draft.trim() !== '' && !pending} onPress={() => onAsk(draft)} />
         </View>
       </View>
-    </GlassBar>
+    </View>
   );
 }
 
+/** `↑ Send` on the gradient — the screen's one primary, labelled like every button. */
 function SendButton({ live, onPress }: { live: boolean; onPress: () => void }) {
   const t = useT();
   return (
@@ -575,29 +586,30 @@ function SendButton({ live, onPress }: { live: boolean; onPress: () => void }) {
       onPress={onPress}
       disabled={!live}
       radius="pill"
-      bubbleColor={palette.ink}
+      bubbleColor={palette.onAcc}
       accessibilityRole="button"
       accessibilityLabel={t('Send')}
       accessibilityState={{ disabled: !live }}
       style={{
         height: 44,
-        width: 44,
+        paddingLeft: 14,
+        paddingRight: 16,
         borderRadius: radius.pill,
         overflow: 'hidden',
+        flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: live ? undefined : 'rgba(236,241,238,0.07)',
-        opacity: live ? 1 : 0.6,
+        gap: 6,
+        opacity: live ? 1 : 0.4,
       }}
     >
-      {live ? (
-        <LinearGradient
-          {...gradientFill()}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-        />
-      ) : null}
-      {/* The one arrow in the app is the chevron; "send" is the chevron, forward. */}
-      <Icon name="chevron-right" size={20} color={live ? palette.onAcc : palette.inkMuted} />
+      <GradientFill />
+      <Icon name="arrow-up" size={16} color={palette.onAcc} />
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={{ fontFamily: fonts.uiSemibold, fontSize: 15, lineHeight: 20, color: palette.onAcc }}
+      >
+        {t('Send')}
+      </Text>
     </BubblePressable>
   );
 }

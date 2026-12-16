@@ -316,15 +316,12 @@ export function describeCounts(counts: BackupCounts, lang: Language = 'en'): str
   const parts: string[] = [];
   // Only when the file actually carries them — see `BackupCounts`.
   if (counts.amounts != null) {
-    parts.push(
-      counted(counts.amounts, { one: t('amount', lang), few: 'суммы', many: t('amounts', lang) }),
-    );
+    parts.push(counted(counts.amounts, { one: t('amount', lang), many: t('amounts', lang) }));
   }
   if (counts.chats != null && counts.chats > 0) {
     parts.push(
       counted(counts.chats, {
         one: t('AI chat', lang),
-        few: 'чата с ИИ',
         many: t('AI chats', lang),
       }),
     );

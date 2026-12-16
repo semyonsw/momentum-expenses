@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { act, fireEvent, render } from '@testing-library/react-native';
 
 import { AmountEditorScreen } from './AmountEditorScreen';
-import { focalType } from '../theme/tokens';
+import { focalType, palette } from '../theme/tokens';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -72,5 +72,53 @@ describe('the hero amount fits its row', () => {
     expect(fontSize).toBeLessThan(focalType.amount.fontSize);
     // ~0.6 em a glyph: the whole string inside what the row has left.
     expect(value.length * 0.6 * fontSize).toBeLessThanOrEqual(ROW - CURRENCY - 19 + value.length);
+  });
+});
+
+/**
+ * 3.1: the empty amount reads at ≥ 3:1 (ink-muted, not 3.0's #3A433F at 1.97:1),
+ * the commit says what it saves, and Erase has a word.
+ */
+describe('the 3.1 keypad', () => {
+  it('an empty amount is muted ink, a typed one is ink', () => {
+    const view = render(
+      <AmountEditorScreen amount={null} categoryId={null} accountId={null} onBack={() => {}} />,
+    );
+    const color = () =>
+      StyleSheet.flatten(view.UNSAFE_getAllByProps({ duration: 350 })[0].props.style).color;
+    expect(color()).toBe(palette.inkMuted);
+    fireEvent.press(view.getAllByLabelText('7')[0]);
+    expect(color()).toBe(palette.ink);
+  });
+
+  it('Save is labelled by direction, and Erase is a labelled key', () => {
+    const view = render(
+      <AmountEditorScreen
+        amount={null}
+        categoryId={null}
+        accountId={null}
+        direction="income"
+        onBack={() => {}}
+      />,
+    );
+    expect(view.getByText('New income')).toBeTruthy();
+    expect(view.getByText('Save income')).toBeTruthy();
+    expect(view.getByText('Erase')).toBeTruthy();
+    expect(view.getAllByLabelText('Erase last digit').length).toBeGreaterThan(0);
+  });
+
+  it('a transfer is "Move money" with a labelled Swap', () => {
+    const view = render(
+      <AmountEditorScreen
+        amount={null}
+        categoryId={null}
+        accountId={null}
+        transfer
+        onBack={() => {}}
+      />,
+    );
+    expect(view.getByText('Move money')).toBeTruthy();
+    expect(view.getByText('Swap')).toBeTruthy();
+    expect(view.getByText('Save transfer')).toBeTruthy();
   });
 });

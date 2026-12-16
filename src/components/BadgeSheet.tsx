@@ -39,7 +39,7 @@ export function BadgeSheet({ badge, onDismiss }: { badge: Badge; onDismiss: () =
             letterSpacing: 1.1,
             color: badge.earnedOn ? tierColor(badge.tier) : palette.inkFaint,
           }}
-          className="font-semibold uppercase"
+          className="font-ui-semibold uppercase"
         >
           {badge.earnedOn ? tierName(badge.tier, lang) : t('Locked')}
         </Text>
@@ -60,15 +60,15 @@ export function BadgeSheet({ badge, onDismiss }: { badge: Badge; onDismiss: () =
       </View>
       <Text
         maxFontSizeMultiplier={1.3}
-        className="mt-sm text-label font-medium tabular-nums text-ink-muted"
+        className="mt-sm font-ui-medium text-caption tabular-nums text-ink-muted"
       >
         {describeBadgeProgress(badge, lang)}
       </Text>
-      <Text maxFontSizeMultiplier={1.3} className="mt-md text-body text-ink">
+      <Text maxFontSizeMultiplier={1.3} className="mt-md font-ui text-copy text-ink">
         {t(badge.what)}
       </Text>
       {earned ? (
-        <Text maxFontSizeMultiplier={1.3} className="mt-sm text-label text-ink-faint">
+        <Text maxFontSizeMultiplier={1.3} className="mt-sm font-ui text-caption text-ink-muted">
           {earned}
         </Text>
       ) : null}

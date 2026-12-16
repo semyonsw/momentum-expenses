@@ -1,216 +1,127 @@
 /**
- * MoneyScreen — the balance, the window, and where it went.
+ * MoneyScreen — the Finance home: one account's balance, the four things you
+ * come here to do, the window, and where the money went.
  *
- *   ┌──────────────────────────────────────────────┐
- *   │ FINANCE                                  ⟲   │
- *   │        ( 💵 Cash )( 💳 Online )( + )          │
- *   │                   CASH                       │
- *   │                9,020 AMD                     │  ← tap to set
- *   │          ‹  September 2026 ▾  ›              │
- *   │ ┌──────────────────┬───────────────────────┐ │
- *   │ │ EXPENSES         │ INCOMES               │ │
- *   │ │ 28,970 AMD       │ 36,200 AMD            │ │
- *   │ └──────────────────┴───────────────────────┘ │
- *   │ ┌───────────────┐ ┌────────────────────────┐ │
- *   │ │ 🚌 Transport  │ │ 🧊 Food                │ │
- *   │ │   10,300 AMD  │ │    9,360 AMD           │ │
- *   │ └───────────────┘ └────────────────────────┘ │
- *   │                                        (+)   │  ← opens on Food
- *   └──────────────────────────────────────────────┘
+ *   Finance                                  (⟲ History)
+ *   ( Cash )( Online )( + Account )
+ *   Cash balance                             Set balance
+ *   9,020 AMD
+ *   +7,230 this month
+ *   ≈ 212,400 AMD on 31 December · estimate
+ *    (+)        (↑)        (⇄)        (✦)
+ *   Expense    Income    Transfer    Ask AI
+ *   ╭ ‹        December 2026 ⌄        › ╮
+ *   │ [ Spent 28,970 ] [ Earned 36,200 ]  │
+ *   │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬ │   ← the side's share, top three + rest
+ *   ╰─────────────────────────────────────╯
+ *   Where it went                  December 2026
+ *   [🚌] Transport            10,300  ›
+ *        ▬▬▬▬▬▬▬───────────  36% of spent
+ *   [+]  Add expense category          ›
+ *   Plans: Budgets · Recurring payments · Savings goals · Accounts   ›
  *
- * ── THE SUBSECTION IS THE FIRST THING ON THE SCREEN ───────────────────────
+ * ── ONE ACCOUNT AT A TIME ─────────────────────────────────────────────────
  *
- * `Cash` and `Online` are two different piles of money and neither of them is
- * the sum. The chip row picks ONE, and everything under it — the balance, the
- * two totals, the grid — is that one's. Nothing on this screen adds them up,
- * because "how much do I have" is only answerable about a pocket or an account,
- * never about both at once.
+ * `Cash` and `Online` are two different piles of money and neither is the sum.
+ * The chips pick ONE, and everything under them is that one's. Nothing here adds
+ * accounts up: "how much do I have" is only answerable about a pocket. The
+ * selected chip is the filled light pill (`Chip`), the shared "this is chosen".
  *
- * A LONG PRESS on a chip opens that account's own sheet — its name, its glyph
- * and its danger zone, where `Archive` lives (redesign §6) — which is the same
- * long-press-for-the-rare-thing the category tiles use. The SELECTED chip also
- * wears a `⋯` that opens it by a tap, the top bar's `Accounts` lists every
- * account with the same sheet behind each, and every tile has a `›` strip that
- * opens the category — a hold nobody can see is a feature nobody finds (U11,
- * `lib/discoverability.ts`).
+ * Editing an account (name, glyph, `Archive`) used to hide behind a hold on its
+ * chip and a `⋯` on the selected one. 3.1 has no hold-only actions, so it is the
+ * `Accounts` row at the foot, with every live account and `Add account` behind
+ * it; `+ Account` beside the chips is the short way to the last of those.
  *
- * ── AND THE BALANCE IS A BUTTON ───────────────────────────────────────────
+ * ── THE BALANCE IS ALL-TIME, AND IT IS A BUTTON ───────────────────────────
  *
- * Tapping it asks what the subsection actually holds and sets it (see
- * `components/BalanceSheet.tsx`). The money already in a pocket on the day the
- * app is installed is not an income, and the only other way to enter it would be
- * to invent one — a figure nobody earned, sitting in September's incomes and in
- * every chart drawn from them, forever.
+ * The biggest number on the screen is the one it is about, and "what do I have"
+ * is not a question about September, so the window does not move it. Tapping it
+ * — or the labelled `Set balance` beside its label, which replaced the old
+ * permanent "Tap to set…" hint — sets what the account actually holds
+ * (`BalanceSheet`): money already in a pocket on install day is not an income.
  *
- * ── THE BALANCE DOES NOT MOVE WHEN THE WINDOW DOES ────────────────────────
+ * Under it, the calendar month's change (`lib/moneyScreen.ts`, `+7,230 this
+ * month`) and the month-end FORECAST when there are two weeks of history to base
+ * it on (`lib/forecast.ts`) — with the word `estimate` in the line, never a
+ * tooltip. The mockup's 30-day sparkline is not drawn here; the history screen
+ * has the balance chart.
  *
- * It is the one number the screen is about, so it is the biggest thing on it,
- * and it is ALL-TIME — "what do I have" is not a question about September. The
- * picker under it changes everything below, and nothing above. Putting a
- * windowed total in that slot is the single most tempting mistake here, and it
- * would make the largest figure on the screen the one that means least.
+ * ── FOUR LABELLED ACTIONS ─────────────────────────────────────────────────
  *
- * ── THE TWO TILES ARE A SELECTOR, NOT A SUMMARY ───────────────────────────
+ * Expense and Income open the keypad exactly where the nav bar's `Add` does
+ * (`quickAddTarget`: this account, the day the window MEANS, the side's quick
+ * category) — only the side is the button's rather than the window's. Transfer
+ * opens it in transfer mode out of this account; with one account there is
+ * nowhere to move money, so it stays in place, dimmed, and says why to a screen
+ * reader instead of vanishing and moving the row. Ask AI opens the chat, or the
+ * AI settings while no key is connected (the shell decides). The AI intro card
+ * that used to sit here is gone: its suggested questions are on the chat's own
+ * empty state, one tap further.
  *
- * Tapping `Expenses` or `Incomes` changes which direction the grid below is
- * totalling. The selected one sits on `surface-alt` with its figure in
- * `green-bright`; the other is flat and muted. That is the whole of what colour
- * means here — THIS IS THE ONE YOU ARE READING. Neither direction is good or
- * bad, there is no red in this app, and an income is not a green number.
+ * ── THE MONTH CARD: THE WINDOW AND THE SIDE ───────────────────────────────
  *
- * ── A TILE IS THE FASTEST WAY TO RECORD SOMETHING ─────────────────────────
+ * `‹ ›` step the window; its name opens the interval sheet (day to all time).
+ * `Spent | Earned` is the side every row below is counting — two halves with
+ * their totals, the chosen one filled — and the stacked bar under them is that
+ * side's split, so "where did it go" has a shape before it has a list.
  *
- * TAP a category and the editor opens ON that category, in the direction the two
- * tiles are currently showing, ON THE DAY THE WINDOW IS READING — so a taxi is
- * Transport, a number, Save. It used to open the category's own screen, which
- * meant the common act (write this down) went through the rare one (look at what
- * I wrote down) and cost two more taps and a category chip.
+ * ── A ROW OPENS ITS CATEGORY ──────────────────────────────────────────────
  *
- * The day is the part that was wrong for longest. The window travelled with a
- * long press and with the ⟲, but a TAP handed the editor nothing and the editor
- * fell back to the clock: stepping back to the 16th and tapping `Food` wrote the
- * amount onto today. `dayInWindow` is the one answer both the ⟲ and the tile
- * use, so the day you are reading is the day you are writing.
+ * 3.0's tiles ADDED on a tap and opened on a hold or a side strip, with a hint
+ * line explaining the two zones. The user found that backwards: a row with a `›`
+ * that writes something is a row that lies about itself. So a row is a
+ * `ListRow` and a tap opens `CategoryDetail`, the window travelling with it;
+ * adding to one category is that screen's `Add to this category`, and adding in
+ * general is `Expense` / `Income` above or the nav bar's `Add`. The Transfer
+ * category opens too — its `+` there is a new transfer, never a lone half.
  *
- * THE TILE IS TWO ZONES (redesign #20). The body adds, and says so with a small
- * `+` badge in its corner; a `›` strip down the right edge — 44 dp wide, the
- * tile's full height, behind a hairline — opens the category. The `›` used to
- * be a 44-square floating in the corner over the body, which read as part of
- * the tile and was hit by thumbs aiming at the tile. A hint line over the grid
- * says both once.
+ * The bar is the budget when there is one — spent against it, the
+ * month-elapsed tick, coral only past 100%, `70,640 left` / `200 over` — and the
+ * share of the side otherwise (`36% of spent`). Budgets read the month the
+ * window's day is in, so they leave on a year or all-time window. Rows keep the
+ * user's order and a zero keeps its row: a list that reshuffles on every month
+ * step is a list nobody can find a line in, and `Entertainment 0` is a fact.
  *
- * LONG PRESS is where the rare one went: straight to the category's own screen,
- * where its name, glyph, amounts and `Archive` live. It used to be a sheet that
- * also offered the OTHER direction, and that row stopped earning its sheet once
- * the keypad grew its own Expense | Income control — an income into a category
- * whose tile is showing expenses is one tap on that control now, not a menu.
+ * ── DUE TODAY, AND THE PLANS ──────────────────────────────────────────────
  *
- * ── EACH TAB HAS ITS OWN CATEGORIES ───────────────────────────────────────
+ * On a recurring payment's day a card under the actions asks `Confirm` / skip,
+ * oldest first, across every account (it names its own). Nothing is recorded
+ * until it is answered, and both answers raise the shell's toast with an Undo.
+ * Budgets, Recurring payments and Savings goals are rows at the foot — the
+ * rare doors under the frequent ones.
  *
- * The grid shows the categories of the direction the two tiles are reading and
- * no others, and `+ Add category` adds to that side only. Expenses and incomes
- * are independent lists — see `lib/money.ts`.
+ * ── THE BALANCE BUBBLE ────────────────────────────────────────────────────
  *
- * ── ⇄ MOVES MONEY BETWEEN SUBSECTIONS ─────────────────────────────────────
+ * Scroll the balance away (240 dp) and every account's balance follows at the
+ * top (`BalanceBubble`) while the hero steps back; a cell switches account.
  *
- * Beside the subsection chips, because it is a sentence about two of them: the
- * editor opens in transfer mode with this subsection as `From` and the next one
- * as `To`, on the day the window is reading. It only appears while there are
- * two live subsections to move between. The `Transfer` tile a transfer creates
- * opens the same thing on a tap.
- *
- * ── THE NAV BAR'S `Add` OPENS ON FOOD ─────────────────────────────────────
- *
- * (It was a round + floating over this screen until 3.1; it is the raised `Add`
- * in the nav bar now, and `AppShell` resolves it with `quickAddTarget`.)
- * It has no tile under it, so it has to guess, and the guess
- * that is right most often is the category you buy something in every day
- * (`lib/quickCategory.ts`). A null would open the keypad on whichever category
- * happens to be first, which is right for nobody on purpose.
- *
- * ── THE CHARTS ARE A QUESTION A TOTAL CANNOT ANSWER, SO THEY LEFT ────────
- *
- * The window here says how much in September. Whether it is going UP is a series
- * rather than a filter, and it used to be stacked four scrolls under this screen
- * with a second range control that looked like the first one misbehaving. It is
- * behind the ⟲ in the corner now (`MoneyHistoryScreen`), the same glyph in the
- * same place as the training log's and the daily tasks'.
- *
- * ── A ZERO IS A FACT ──────────────────────────────────────────────────────
- *
- * A category with nothing in the window reads `0 AMD` (or whatever the currency
- * setting says) in `ink-faint` and keeps
- * its tile. Hiding it would make the grid rearrange itself every time the window
- * moved, and the empty categories are half the information: `Entertainment 0`
- * this month is a thing you want to see.
- *
- * ── THE MOTION PASS ───────────────────────────────────────────────────────
- *
- *   • THE NUMBERS ROLL — the balance, both direction totals and every category
- *     total — so saving an amount is seen arriving where it landed.
- *   • EXPENSES / INCOMES is one control now, with one lit thumb that slides
- *     between the halves (380 ms, a slight overshoot) instead of two tiles
- *     lighting in turn. The words' colours follow it.
- *   • THE RINGS TRAVEL to their new share on a month step, a direction change or
- *     a save (`ProgressRing`), and the tiles arrive 40 ms apart.
- *   • THE BALANCE BUBBLE. Scroll the balance card away (240 dp) and every
- *     account's balance follows you at the top (`BalanceBubble`), while the card
- *     steps back.
- *
- * ── THE PLANS LIVE AT THE FOOT (WAVE 2) ───────────────────────────────────
- *
- * Under the grid, a row of doors to what the user PLANS rather than records:
- * budgets (M1) first. A budgeted expense tile also wears a thin outer arc — the
- * month's spending against its figure, coral only past 100% — around the share
- * ring it always had, and its last line says the budget in words instead of the
- * share. The arc reads the month the window's day is in, so it leaves on a year
- * or all-time window, where no single month is being read.
- *
- * Under the balance, a month-end FORECAST (M3) when there are two weeks of
- * history to base it on: `≈ 212,400 AMD on 31 October · estimate` — this
- * subsection's balance less its planned payments and its average day
- * (`lib/forecast.ts`). The word `estimate` is in the line, never a tooltip. The
- * design's dotted projection is not drawn: this panel has no chart, and the
- * history's balance chart spans ranges up to all time, where a month's tail
- * would be a dot.
- *
- * Savings goals (M5) are the third door; a goal reads one subsection's
- * balance, so nothing on this screen changes for it — a transfer in is how it
- * fills.
- *
- * Recurring payments (M2) are the second door, and the one plan that comes to
- * THIS screen on its own: on a payment's day a "Due today" card under the
- * balance asks `Confirm` / `Skip this month`, oldest occurrence first, for every
- * subsection at once (the card names its own). Nothing is recorded until it is
- * answered, and both answers raise the shell's toast with an Undo.
- *
- * ── MOMENTUM V3 ───────────────────────────────────────────────────────────
- *
- * The section is called Finance to the user now (the route key and the AI's
- * section id stay `Expenses` — renaming a persisted key buys nothing). The
- * selected subsection chip wears the theme GRADIENT with `onAcc` text, because
- * a gradient is what "this is the choice in force" looks like everywhere else in
- * v3, and ink on a light theme's c2 would vanish.
+ * The section is called Finance; the route key and the AI's section id stay
+ * `Expenses` — renaming a persisted key buys nothing.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Animated, ScrollView, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable } from '../components/Pressable';
 import { StatusBar } from 'expo-status-bar';
 
 import { BalanceBubble } from '../components/BalanceBubble';
 import { BalanceSheet } from '../components/BalanceSheet';
 import { useHeroRecede } from '../components/FloatingBubble';
 import { RollingNumber } from '../components/RollingNumber';
-import { SlidingThumb } from '../components/SlidingThumb';
 import { useBubbleOnScroll } from '../hooks/useBubbleOnScroll';
 import { useMotionScale } from '../hooks/useMotionScale';
 import { useMoneyScale } from '../hooks/useMoneyScale';
 import { CategoryEditorSheet } from '../components/CategoryEditorSheet';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { BubblePressable } from '../components/bubbles';
-import { Icon } from '../components/Icon';
-import {
-  GlassSurface,
-  type ToastAction,
-  Lamps,
-  SpecularEdge,
-  useBarInsets,
-} from '../components/glass';
+import { Icon, type IconName } from '../components/Icon';
+import { Pressable } from '../components/Pressable';
+import { type ToastAction, Lamps, useBarInsets } from '../components/glass';
 import { SectionTopBar } from '../components/SectionTopBar';
-import { AiEntryCard } from '../components/AiEntryCard';
 import { Sheet } from '../components/Sheet';
-import { Stagger, pressedStyle } from '../components/motion';
-import {
-  DangerZone,
-  DashedAdd,
-  Kicker,
-  PrimaryButton,
-  Separator,
-  TextButton,
-} from '../components/primitives';
-import { ProgressRing } from '../components/ProgressRing';
+import { pressedStyle } from '../components/motion';
+import { DangerZone, Separator } from '../components/primitives';
+import { GradientFill, PrimaryButton, SecondaryButton, TextButton } from '../components/buttons';
+import { Card, Chip, ListRow, ProgressBar, SectionHeading } from '../components/ui';
 import { dayKey, formatShortDay, parseDay } from '../lib/days';
 import {
   countsFor,
@@ -223,9 +134,16 @@ import {
 } from '../lib/recurring';
 import { useToday } from '../hooks/useToday';
 import { describeForecast, monthEndForecast } from '../lib/forecast';
-import { budgetStatus, tileBudgetLine, visibleBudgets, type BudgetStatus } from '../lib/budgets';
+import { budgetStatus, monthElapsed, visibleBudgets, type BudgetStatus } from '../lib/budgets';
 import { canArchiveAccount } from '../lib/discoverability';
-import { TOUCH_MIN } from '../lib/hitTarget';
+import { quickAddTarget } from '../lib/quickCategory';
+import {
+  describeMonthChange,
+  monthChange,
+  shareSegments,
+  whereItWent,
+  type WhereRow,
+} from '../lib/moneyScreen';
 import { tap } from '../lib/feedback';
 import { useLanguage, useT } from '../hooks/useT';
 import {
@@ -234,11 +152,9 @@ import {
   type Direction,
   type Interval,
   type MoneyAccount,
-  type MoneyCategory,
   balanceOfAccount,
   byCategory,
   categoriesFor,
-  isTransferCategory,
   describeInterval,
   formatMoney,
   formatValue,
@@ -251,50 +167,47 @@ import { useMoney } from '../state/moneyStore';
 import { useSettings } from '../state/settingsStore';
 import {
   curve,
-  overBudget,
-  focalType,
-  glass,
-  gradientFill,
+  danger,
+  fonts,
+  gutter,
   motion,
   palette,
-  radius,
-  textGlow,
+  soft,
   tint,
+  typeScale,
 } from '../theme/tokens';
 import type { ID } from '../types/models';
 
 interface MoneyScreenProps {
   /**
-   * The window travels WITH the tap. The category screen is this screen's tile,
+   * The window travels WITH the tap. The category screen is this screen's row,
    * opened, and landing on a different window from the one you were reading is
    * the kind of small lie that makes a total untrustable.
    *
-   * Reached by LONG PRESS now — see the header — because the tap belongs to the
-   * thing you came here to do.
+   * A TAP on a "Where it went" row (3.1) — see the header.
    */
   onOpenCategory: (categoryId: ID, accountId: ID, interval: Interval, anchor: string) => void;
   /**
-   * The editor, opened on a category, a subsection, a direction and a DAY it
-   * does not have to be told twice.
+   * The editor, opened on a category, an account, a direction and a DAY it
+   * does not have to be told twice — `Expense` and `Income` (3.1).
    *
    * The day is the one the window means (`dayInWindow`), not today. Stepping
-   * back to the 16th and tapping `Food` is a sentence about the 16th, and the
-   * editor used to open on today and quietly file it there — the screen
-   * overruling the only thing the user had said. The same argument as the
-   * window travelling with a long press, one screen earlier.
+   * back to the 16th and tapping `Expense` is a sentence about the 16th, and
+   * the editor used to open on today and quietly file it there — the screen
+   * overruling the only thing the user had said.
    */
   onAddAmount: (categoryId: ID | null, accountId: ID, direction: Direction, day: string) => void;
   /**
-   * The ⟲ in the corner: the lines, the balance and where it went.
+   * `History` in the corner: the lines, the balance and where it went.
    *
    * The ANCHOR travels with it, for the same reason the window travels with a
-   * tap on a tile. Stepping back three days and then opening the history to be
+   * tap on a row. Stepping back three days and then opening the history to be
    * shown today is the screen forgetting where you were standing — and the day
    * list over there is the one thing on it that answers a question about a
    * particular day rather than about a range.
    */
   onOpenHistory: (accountId: ID, anchor: string) => void;
-  /** ⇄ — a new transfer out of `accountId`, on `day`. See the header. */
+  /** `Transfer` — a new transfer out of `accountId`, on `day`. See the header. */
   onTransfer: (accountId: ID, day: string) => void;
   /**
    * WHICH SUBSECTION, WHICH WINDOW, WHICH DIRECTION — held by the shell.
@@ -311,15 +224,16 @@ interface MoneyScreenProps {
    */
   window: MoneyWindow;
   onChangeWindow: (patch: Partial<MoneyWindow>) => void;
-  /** A key has passed its test: the sparkle is lit. */
+  /** A key has passed its test. `Ask AI` goes to the chat either way; the shell
+      sends it to the AI settings while no key is connected. */
   aiReady: boolean;
-  /** The money chat, asking `prompt` if a chip was tapped. */
+  /** The money chat (or its settings), asking `prompt` if one is given. */
   onOpenAi: (prompt?: string) => void;
-  /** M1 — the budgets overview, from the row of plans at the foot. */
+  /** M1 — the budgets overview, from the plans at the foot. */
   onOpenBudgets: () => void;
   /** M2 — the recurring payments, from the same row and from the due card. */
   onOpenRecurring: () => void;
-  /** M5 — the savings goals, the third door in the row. */
+  /** M5 — the savings goals, the third plan row. */
   onOpenGoals: () => void;
   /** The shell's toast — a confirmed or skipped payment, with its Undo. */
   onToast: (text: string, action?: ToastAction) => void;
@@ -327,7 +241,7 @@ interface MoneyScreenProps {
 
 /** What the money section is currently reading. See `MoneyScreenProps.window`. */
 export interface MoneyWindow {
-  /** Null until a subsection has been chosen; the first live one is then used. */
+  /** Null until a account has been chosen; the first live one is then used. */
   accountId: ID | null;
   interval: Interval;
   anchor: string;
@@ -368,7 +282,7 @@ export function MoneyScreen({
   const today = useToday();
 
   /*
-   * The window, the direction and the subsection are the SHELL's — see the
+   * The window, the direction and the account are the SHELL's — see the
    * prop. They start where the settings say; reading the settings live would
    * mean a section that snapped back to the month every time the settings screen
    * was visited, which is not what a default is.
@@ -388,9 +302,9 @@ export function MoneyScreen({
   const [picking, setPicking] = useState(false);
   const [naming, setNaming] = useState(false);
   const [addingAccount, setAddingAccount] = useState(false);
-  /** The `Accounts` sheet from the top bar (redesign #9). */
+  /** The `Accounts` sheet, from the row at the foot. */
   const [listingAccounts, setListingAccounts] = useState(false);
-  /** The subsection whose `Archive…` is waiting on the danger confirm. */
+  /** The account whose `Archive…` is waiting on the danger confirm. */
   const [archivingAccount, setArchivingAccount] = useState<MoneyAccount | null>(null);
   const [renamingAccount, setRenamingAccount] = useState<MoneyAccount | null>(null);
   const [settingBalance, setSettingBalance] = useState(false);
@@ -403,14 +317,14 @@ export function MoneyScreen({
   );
   /*
    * The selected one, or the first — which covers both the first render and the
-   * one after the selected subsection has been archived. The store guarantees at
+   * one after the selected account has been archived. The store guarantees at
    * least one live account, so this is never undefined in practice; the fallback
    * to `accounts[0]` is what makes that true for the type as well.
    */
   const account =
     liveAccounts.find((row) => row.id === accountId) ?? liveAccounts[0] ?? accounts[0];
 
-  /* Every figure below reads THIS subsection's amounts and no others. */
+  /* Every figure below reads THIS account's amounts and no others. */
   const mine = useMemo(() => inAccount(amounts, account.id), [amounts, account.id]);
   const balance = useMemo(() => balanceOfAccount(account, amounts), [account, amounts]);
   const totals = useMemo(() => totalsIn(mine, interval, anchor), [mine, interval, anchor]);
@@ -420,15 +334,6 @@ export function MoneyScreen({
   );
   /* This tab's categories only — the other direction's are another list. */
   const live = useMemo(() => categoriesFor(categories, direction), [categories, direction]);
-  /*
-   * What each tile's ring is a fraction OF. The direction's own total for the
-   * window — not the balance, and not both directions summed: a ring is only
-   * readable if every ring on the screen is a share of the same thing.
-   */
-  const directionTotal = useMemo(
-    () => Object.values(perCategory).reduce((sum, value) => sum + value, 0),
-    [perCategory],
-  );
   // `All time` has no next or previous window to step to.
   const steppable = interval !== 'all';
   /*
@@ -440,16 +345,16 @@ export function MoneyScreen({
   const onDay = dayInWindow(interval, anchor, dayKey(new Date()));
 
   /*
-   * M1 — each expense tile's budget arc, for the MONTH the window's day falls
-   * in. A day, a week or a month is read inside one month, so its tiles can say
-   * how that month's budget stands; a year or all of time has no one month to
-   * hold a monthly figure against, so the arcs leave. Every subsection counts
-   * (`lib/budgets.ts`), so the arc can be fuller than this pocket's figure.
+   * M1 — each expense row's budget, for the MONTH the window's day falls in. A
+   * day, a week or a month is read inside one month, so its rows can say how
+   * that month's budget stands; a year or all of time has no one month to hold
+   * a monthly figure against, so the budgets leave. Every account counts
+   * (`lib/budgets.ts`), so a bar can be fuller than this pocket's figure.
    */
   const budgetMonth = parseDay(onDay);
   const budgetYear = budgetMonth?.getFullYear() ?? 0;
   const budgetMonthIndex = budgetMonth?.getMonth() ?? 0;
-  const tileBudgets = useMemo(() => {
+  const rowBudgets = useMemo(() => {
     const map = new Map<ID, BudgetStatus>();
     if (direction !== 'expense' || interval === 'year' || interval === 'all') return map;
     for (const budget of visibleBudgets(budgets ?? [], categories)) {
@@ -460,7 +365,7 @@ export function MoneyScreen({
     }
     return map;
   }, [amounts, budgetMonthIndex, budgetYear, budgets, categories, direction, interval, today]);
-  /* The plans row: how many budgets are past 100% this month. Keyed on `today`
+  /* The Budgets row: how many budgets are past 100% this month. Keyed on `today`
      (state that turns at midnight), not a clock read inside the memo: that one
      kept last month's count past the 1st until an amount happened to change. */
   const overCount = useMemo(() => {
@@ -472,10 +377,10 @@ export function MoneyScreen({
   const budgetCount = visibleBudgets(budgets ?? [], categories).length;
 
   /*
-   * M2 — what is due, across EVERY subsection: a payment is a question about
+   * M2 — what is due, across EVERY account: a payment is a question about
    * the log, not about the pocket on screen, and its card names its own
-   * subsection. Oldest first; the card asks about one at a time. A payment
-   * whose subsection was archived is not asked about — there is nowhere live to
+   * account. Oldest first; the card asks about one at a time. A payment
+   * whose account was archived is not asked about — there is nowhere live to
    * record it — until its editor moves it to one that is.
    */
   const due = useMemo(
@@ -487,7 +392,7 @@ export function MoneyScreen({
     [liveAccounts, recurring, today],
   );
 
-  /* M3 — this subsection's month end, or nothing (too little history). */
+  /* M3 — this account's month end, or nothing (too little history). */
   const forecast = useMemo(
     () =>
       monthEndForecast({
@@ -523,6 +428,36 @@ export function MoneyScreen({
     });
   };
 
+  /* "Where it went": the rows, the stacked bar over them, and the month's change. */
+  const elapsed = monthElapsed(budgetYear, budgetMonthIndex, today);
+  const rows = useMemo(
+    () =>
+      whereItWent({
+        categories: live,
+        totals: perCategory,
+        budgets: rowBudgets,
+        elapsed,
+        direction,
+        scale: units,
+        lang,
+      }),
+    [direction, elapsed, lang, live, perCategory, rowBudgets, units],
+  );
+  const segments = useMemo(() => shareSegments(rows), [rows]);
+  const change = useMemo(() => monthChange(mine, today), [mine, today]);
+
+  /* Expense / Income: the nav bar's `Add`, on this account and this side. */
+  const addOn = (side: Direction) => {
+    const target = quickAddTarget(
+      { ...view, accountId: account.id, direction: side },
+      accounts,
+      categories,
+      dayKey(new Date()),
+    );
+    if (target) onAddAmount(target.categoryId, target.accountId, side, target.day);
+  };
+  const canTransfer = liveAccounts.length > 1;
+
   /* The bubble, and the balance card stepping back while it is up. */
   // Finance's own line: 240 is where the balance card has left the top bar, and
   // the 40 below it is the hysteresis every bubble keeps.
@@ -545,24 +480,14 @@ export function MoneyScreen({
       <StatusBar style="light" />
       <Lamps section="Expenses" />
 
+      {/* Only `History` beside the title (3.1): the accounts moved to the
+          chips' `+ Account` and the `Accounts` row at the foot, the AI coach to
+          `Ask AI`. `dayInWindow` rather than the anchor: a month's anchor is its
+          1st, and nobody reading September on the 18th means the 1st. */}
       <SectionTopBar
         title={t('Finance')}
-        /* `dayInWindow` rather than the anchor itself: a month's anchor is its
-           1st, and nobody reading September on the 18th means "show me the
-           1st". See `lib/money.ts`. */
         onOpenHistory={() => onOpenHistory(account.id, onDay)}
         historyLabel={t('Finance history')}
-        /* 3.1: labelled pills, and only two fit beside the title. The AI coach
-           keeps its card under the hero (`AiEntryCard`) as its way in. */
-        actions={[
-          /* Every account, each opening its own sheet (redesign #9) — the
-             chips only ever showed the live ones' names. */
-          {
-            key: 'accounts',
-            label: t('Accounts'),
-            onPress: () => setListingAccounts(true),
-          },
-        ]}
       />
 
       <ScrollView
@@ -570,136 +495,141 @@ export function MoneyScreen({
         onScroll={onScroll}
         scrollEventThrottle={16}
         className="flex-1"
-        contentContainerStyle={{ paddingTop: bars.top + 8, paddingBottom: bars.bottom }}
+        contentContainerStyle={{
+          paddingTop: bars.top + 8,
+          paddingBottom: bars.bottom,
+          paddingHorizontal: gutter,
+          gap: 18,
+        }}
         showsVerticalScrollIndicator={false}
       >
-        {/* The subsections. WRAPPING and not a horizontal `ScrollView`: chips
-            that run out of room drop to a second line, the only arrangement
-            where every one of them is visible without a gesture. */}
-        <View className="mx-lg flex-row flex-wrap items-center justify-center" style={{ gap: 8 }}>
+        {/* The accounts. WRAPPING, not a horizontal scroll: a chip that runs
+            out of room drops to a second line, where it is still visible. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {liveAccounts.map((row) => (
-            <AccountChip
+            <Chip
               key={row.id}
-              account={row}
+              label={row.name}
               selected={row.id === account.id}
               onPress={() => setAccountId(row.id)}
-              onLongPress={() => {
-                tap();
-                setRenamingAccount(row);
-              }}
-              onMore={() => setRenamingAccount(row)}
+              accessibilityHint={t('Shows this account')}
             />
           ))}
-          {/* `+` and `⇄` are 38 dp to match the chips they sit among, so they
-              reach 50 with slop (U18, `lib/hitTarget`). 6 into an 8 dp gap
-              overlaps a neighbour's slop by 4 at most — and the chips beside
-              them carry none. */}
-          <Pressable
+          <Chip
+            label={t('Account')}
+            variant="dashed"
             onPress={() => setAddingAccount(true)}
-            hitSlop={6}
-            accessibilityRole="button"
             accessibilityLabel={t('Add account')}
-            style={pressedStyle}
-            className="h-[38px] flex-row items-center rounded-pill border border-dashed border-hairline px-md"
-          >
-            <Icon name="plus" size={17} color={palette.inkMuted} />
-          </Pressable>
-          {liveAccounts.length > 1 ? (
-            <Pressable
-              onPress={() => {
-                tap();
-                onTransfer(account.id, onDay);
-              }}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t('Move money between accounts')}
-              style={pressedStyle}
-              className="h-[38px] flex-row items-center rounded-pill border border-hairline bg-surface-alt px-md"
-            >
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={{ fontSize: 17, lineHeight: 20 }}
-                className="font-semibold text-ink"
-              >
-                ⇄
-              </Text>
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={{ fontSize: 14, marginLeft: 6 }}
-                className="font-semibold text-ink"
-              >
-                {t('Transfer')}
-              </Text>
-            </Pressable>
-          ) : null}
+          />
         </View>
 
-        {/* The balance IS the editor — see the header. `button`, not text, and it
-            says so out loud for a screen reader.
-
-            It sits on its own lit panel now rather than loose on the page: it is
-            the one number the screen is about, and the panel is what stops the
-            window picker under it from reading as the same kind of fact. The
-            currency is stated in the corner of that panel, as a label and not as
-            a control — it is a setting, and it is changed where settings are. */}
-        {/* THE ONE HERO ON THIS SCREEN. `lit` glass over the section's
-            brightest lamp, and the only thing here at `balance` size — 54 dp of
-            tabular numeral with the app's hero glow behind it. Nothing else on
-            the screen comes near it, which is the rule the focal steps exist
-            for. */}
-        <Animated.View style={[{ marginHorizontal: 16, marginTop: 16 }, heroRecede]}>
-          <GlassSurface tier="lit" radius={radius.hero} shadow="e2" glow="hero">
-            <View className="p-[20px]">
-              <View className="flex-row items-center">
-                <Kicker tone="green" className="flex-1">
-                  {`${account.name} · ${t('All time')}`}
-                </Kicker>
-                <Kicker tone="green">{currency}</Kicker>
-              </View>
-              <Pressable
-                onPress={() => setSettingBalance(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`${account.name}. ${formatMoney(balance, currency, units)}. ${t('Set what you have here.')}`}
-                style={pressedStyle}
-                className="mt-sm flex-row items-end"
-              >
-                {/* It ROLLS: a saved amount is seen landing on the number it moved. */}
-                <RollingNumber
-                  value={formatValue(balance, units)}
-                  lineHeight={focalType.balance.lineHeight}
-                  duration={900}
-                  style={[
-                    {
-                      fontSize: focalType.balance.fontSize,
-                      letterSpacing: focalType.balance.letterSpacing,
-                    },
-                    textGlow.hero,
-                  ]}
-                  className="font-semibold text-ink"
-                />
-                <Text
-                  maxFontSizeMultiplier={1.3}
-                  style={{ fontSize: 21, lineHeight: 24, marginBottom: 7 }}
-                  className="ml-sm font-semibold text-ink-muted"
-                >
-                  {currency}
-                </Text>
-              </Pressable>
-              {/* M3 — labelled an estimate IN the line: the word is part of the figure. */}
-              {forecast ? (
-                <Text
-                  maxFontSizeMultiplier={1.3}
-                  className="mt-xs text-label font-medium tabular-nums text-ink-muted"
-                >
-                  {describeForecast(forecast, currency, units, lang)}
-                </Text>
-              ) : null}
-              <Text className="mt-xs text-label text-ink-faint">
-                {t('Tap to set what you actually have here')}
-              </Text>
-            </View>
-          </GlassSurface>
+        {/* THE HERO — the one number the screen is about. See the header. */}
+        <Animated.View style={[{ gap: 4 }, heroRecede]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={[typeScale.body, { flex: 1, color: palette.inkMuted }]}
+            >
+              {t('{name} balance', { name: account.name })}
+            </Text>
+            <TextButton
+              label={t('Set balance')}
+              align="start"
+              onPress={() => setSettingBalance(true)}
+              accessibilityLabel={t('Set what you have in {name}', { name: account.name })}
+            />
+          </View>
+          <Pressable
+            onPress={() => setSettingBalance(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${account.name}. ${formatMoney(balance, currency, units)}. ${t('Set what you have here.')}`}
+            style={(state) => [
+              pressedStyle(state),
+              { flexDirection: 'row', alignItems: 'flex-end', gap: 8, alignSelf: 'flex-start' },
+            ]}
+          >
+            {/* It ROLLS: a saved amount is seen landing on the number it moved. */}
+            <RollingNumber
+              value={formatValue(balance, units)}
+              lineHeight={typeScale.amountHero.lineHeight}
+              duration={900}
+              style={[typeScale.amountHero, { color: palette.ink }]}
+            />
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{
+                fontFamily: fonts.uiMedium,
+                fontSize: 18,
+                lineHeight: 22,
+                marginBottom: 8,
+                color: palette.inkMuted,
+              }}
+            >
+              {currency}
+            </Text>
+          </Pressable>
+          {change !== null ? (
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={[
+                typeScale.body,
+                {
+                  color: change > 0 ? palette.acc : palette.inkMuted,
+                  fontVariant: ['tabular-nums'],
+                },
+              ]}
+            >
+              {describeMonthChange(change, units, lang)}
+            </Text>
+          ) : null}
+          {/* M3 — labelled an estimate IN the line: the word is part of the figure. */}
+          {forecast ? (
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={[typeScale.label, { color: palette.inkMuted, fontVariant: ['tabular-nums'] }]}
+            >
+              {describeForecast(forecast, currency, units, lang)}
+            </Text>
+          ) : null}
         </Animated.View>
+
+        {/* The four things you come here to do, each with its word under it. */}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <QuickAction
+            label={t('Expense')}
+            icon="plus"
+            tone="primary"
+            onPress={() => addOn('expense')}
+            accessibilityLabel={t('Add expense')}
+          />
+          <QuickAction
+            label={t('Income')}
+            icon="arrow-up"
+            onPress={() => addOn('income')}
+            accessibilityLabel={t('Add income')}
+          />
+          <QuickAction
+            label={t('Transfer')}
+            icon="transfer"
+            disabled={!canTransfer}
+            onPress={() => {
+              tap();
+              onTransfer(account.id, onDay);
+            }}
+            accessibilityLabel={t('Move money between accounts')}
+            accessibilityHint={
+              canTransfer ? undefined : t('Add a second account to move money between them')
+            }
+          />
+          <QuickAction
+            label={t('Ask AI')}
+            icon="sparkle"
+            tone="accent"
+            onPress={() => onOpenAi()}
+            accessibilityLabel={aiReady ? t('Open the AI coach') : t('Set up the AI coach')}
+          />
+        </View>
 
         {due.length > 0 ? (
           <DueCard
@@ -716,149 +646,151 @@ export function MoneyScreen({
           />
         ) : null}
 
-        <AiEntryCard ready={aiReady} onOpen={onOpenAi} />
-
-        <View className="mx-lg mt-lg flex-row items-center justify-center">
-          <NudgeChevron
-            direction={-1}
-            disabled={!steppable}
-            onPress={() => setAnchor(shiftAnchor(interval, anchor, -1))}
-            accessibilityLabel={t('The window before')}
-          />
-
-          <BubblePressable
-            onPress={() => setPicking(true)}
-            radius="pill"
-            accessibilityRole="button"
-            accessibilityLabel={`${describeInterval(interval, anchor, lang)}. ${t('Change the time interval.')}`}
-            style={(state) => [
-              pressedStyle(state),
-              {
-                height: 36,
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingHorizontal: 14,
-                borderRadius: radius.pill,
-                borderWidth: 1,
-                borderColor: 'rgba(236,241,238,0.045)',
-                backgroundColor: 'rgba(236,241,238,0.028)',
-              },
-            ]}
-          >
-            <Text
-              maxFontSizeMultiplier={1.3}
-              style={{ fontSize: 14 }}
-              className="mr-sm font-medium tabular-nums text-ink"
-            >
-              {describeInterval(interval, anchor, lang)}
-            </Text>
-            <Icon name="chevron-down" size={13} color={palette.inkMuted} />
-          </BubblePressable>
-
-          <NudgeChevron
-            direction={1}
-            disabled={!steppable}
-            onPress={() => setAnchor(shiftAnchor(interval, anchor, 1))}
-            accessibilityLabel={t('The window after')}
-          />
-        </View>
-
-        {/* ONE control: a sunken track, and a lit thumb that slides to the
-            direction every tile below is counting. See the file header. */}
-        <DirectionSelector
-          direction={direction}
-          expenses={totals.expenses}
-          incomes={totals.incomes}
-          currency={currency}
-          onChange={setDirection}
-        />
-
-        <Text maxFontSizeMultiplier={1.3} className="mx-lg mt-md text-label text-ink-faint">
-          {t('Tap a category to add an amount. › opens it.')}
-        </Text>
-
-        <View style={{ marginHorizontal: 11, marginTop: 8 }} className="flex-row flex-wrap">
-          {live.map((category, index) => (
-            <Stagger
-              key={category.id}
-              delay={index * 40}
-              duration={360}
-              style={{ width: '50%', padding: 5 }}
-            >
-              <CategoryTile
-                category={category}
-                total={perCategory[category.id] ?? 0}
-                share={directionTotal > 0 ? (perCategory[category.id] ?? 0) / directionTotal : 0}
-                budget={tileBudgets.get(category.id) ?? null}
-                currency={currency}
-                onPress={() =>
-                  isTransferCategory(category.id)
-                    ? onTransfer(account.id, onDay)
-                    : onAddAmount(category.id, account.id, direction, onDay)
-                }
-                onLongPress={() => {
-                  tap();
-                  onOpenCategory(category.id, account.id, interval, anchor);
-                }}
-                onOpen={() => onOpenCategory(category.id, account.id, interval, anchor)}
+        {/* THE MONTH CARD: which window, which side, and the side's split. */}
+        <Card>
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <NudgeChevron
+                direction={-1}
+                disabled={!steppable}
+                onPress={() => setAnchor(shiftAnchor(interval, anchor, -1))}
+                accessibilityLabel={t('Previous period')}
               />
-            </Stagger>
-          ))}
-          <View className="w-1/2 p-[5px]">
-            <DashedAdd
-              label={t('Add category')}
-              height={160}
-              radius="card"
-              onPress={() => setNaming(true)}
-            />
+              <Pressable
+                onPress={() => setPicking(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`${describeInterval(interval, anchor, lang)}. ${t('Change the time interval.')}`}
+                style={(state) => [
+                  pressedStyle(state),
+                  {
+                    flex: 1,
+                    minHeight: 44,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  },
+                ]}
+              >
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    fontFamily: fonts.uiSemibold,
+                    fontSize: 15,
+                    lineHeight: 20,
+                    color: palette.ink,
+                    flexShrink: 1,
+                  }}
+                >
+                  {describeInterval(interval, anchor, lang)}
+                </Text>
+                <Icon name="chevron-down" size={14} color={palette.inkMuted} />
+              </Pressable>
+              <NudgeChevron
+                direction={1}
+                disabled={!steppable}
+                onPress={() => setAnchor(shiftAnchor(interval, anchor, 1))}
+                accessibilityLabel={t('Next period')}
+              />
+            </View>
+
+            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
+              <SideHalf
+                label={t('Spent')}
+                value={totals.expenses}
+                selected={direction === 'expense'}
+                onPress={() => setDirection('expense')}
+              />
+              <SideHalf
+                label={t('Earned')}
+                value={totals.incomes}
+                selected={direction === 'income'}
+                onPress={() => setDirection('income')}
+              />
+            </View>
+
+            <ShareBar segments={segments} />
           </View>
+        </Card>
+
+        {/* WHERE IT WENT — a row per category; a tap OPENS it (see the header). */}
+        <View>
+          <SectionHeading
+            title={direction === 'expense' ? t('Where it went') : t('Where it came from')}
+            caption={describeInterval(interval, anchor, lang)}
+          />
+          {rows.map((row) => (
+            <CategoryRow
+              key={row.id}
+              row={row}
+              currency={currency}
+              onPress={() => onOpenCategory(row.id, account.id, interval, anchor)}
+            />
+          ))}
+          <ListRow
+            title={t('Add category')}
+            accessibilityLabel={
+              direction === 'expense' ? t('Add expense category') : t('Add income category')
+            }
+            icon="plus"
+            onPress={() => setNaming(true)}
+            divider={false}
+          />
         </View>
 
-        {/* THE PLANS (Wave 2): budgets, and the rest as they arrive — at the
-            foot, where the rare doors live (T-U7), as the design places them.
-            Below the grid, because what you came here to do is above it. */}
-        <View className="mx-lg mt-lg" style={{ gap: 8 }}>
-          <PlanDoor
+        {/* THE PLANS — the rare doors, under the frequent ones. */}
+        <View>
+          <SectionHeading title={t('Plans')} />
+          <ListRow
+            title={t('Budgets')}
             glyph="◔"
-            label={t('Budgets')}
-            detail={
+            value={
               overCount > 0
                 ? t('{n} over', { n: overCount })
                 : budgetCount > 0
                   ? t('{n} set', { n: budgetCount })
-                  : t('A monthly figure per category')
+                  : undefined
             }
-            alert={overCount > 0}
+            valueTone={overCount > 0 ? 'coral' : 'muted'}
+            subtitle={budgetCount > 0 ? undefined : t('A monthly figure per category')}
             onPress={onOpenBudgets}
           />
-          <PlanDoor
+          <ListRow
+            title={t('Recurring payments')}
             glyph="↻"
-            label={t('Recurring payments')}
-            detail={
+            value={
               due.length > 0
                 ? t('{n} due', { n: due.length })
                 : (recurring ?? []).length > 0
                   ? String((recurring ?? []).length)
-                  : t('Rent, subscriptions')
+                  : undefined
             }
+            valueTone={due.length > 0 ? 'accent' : 'muted'}
+            subtitle={(recurring ?? []).length > 0 ? undefined : t('Rent, subscriptions')}
             onPress={onOpenRecurring}
           />
-          <PlanDoor
+          <ListRow
+            title={t('Savings goals')}
             glyph="◎"
-            label={t('Savings goals')}
-            detail={goalCount > 0 ? String(goalCount) : t('A target for an account')}
+            value={goalCount > 0 ? String(goalCount) : undefined}
+            valueTone="muted"
+            subtitle={goalCount > 0 ? undefined : t('A target for an account')}
             onPress={onOpenGoals}
           />
+          <ListRow
+            title={t('Accounts')}
+            icon="accounts"
+            value={String(liveAccounts.length)}
+            valueTone="muted"
+            subtitle={t('Rename, add or archive')}
+            onPress={() => setListingAccounts(true)}
+            divider={false}
+          />
         </View>
-
-        {/* The 56-high green slab that used to be here is the floating pill
-            below — placement rule 3. A full-width bar inside the scroll flow
-            competes with the grid it sits under AND scrolls away, so the one
-            action this screen exists for stopped existing the moment you looked
-            at your categories. */}
       </ScrollView>
 
-      {/* The balance, carried along once the card has scrolled away. */}
+      {/* The balance, carried along once the hero has scrolled away. */}
       <BalanceBubble
         visible={bubbleUp}
         accounts={bubbleAccounts}
@@ -867,9 +799,6 @@ export function MoneyScreen({
         onSelect={(id) => setAccountId(id)}
         onTop={scrollToTop}
       />
-
-      {/* 3.1: no floating `+` here any more. The nav bar's raised `Add` opens the
-          keypad exactly where it did — `AppShell.openAdd`, `quickAddTarget`. */}
 
       {picking ? (
         <Sheet title={t('Time interval')} onDismiss={() => setPicking(false)}>
@@ -923,10 +852,10 @@ export function MoneyScreen({
         />
       ) : null}
 
-      {/* THE ACCOUNTS SHEET — the top bar's `Accounts` (redesign #9). Every
-          live account, each opening its own edit sheet, and the way to add
-          one. A list rather than a new screen: an account is a glyph, a name
-          and a danger zone, and all three already fit the edit sheet. */}
+      {/* THE ACCOUNTS SHEET — the `Accounts` row. Every live account, each
+          opening its own edit sheet, and the way to add one. A list rather than
+          a new screen: an account is a glyph, a name and a danger zone, and all
+          three already fit the edit sheet. */}
       {listingAccounts ? (
         <Sheet title={t('Accounts')} onDismiss={() => setListingAccounts(false)}>
           <View className="overflow-hidden rounded-surface bg-surface-alt">
@@ -956,11 +885,10 @@ export function MoneyScreen({
         </Sheet>
       ) : null}
 
-      {/* The account's OWN surface: its name and glyph, then its danger zone
-          (redesign §6). The chip's hold, its `⋯` and the Accounts sheet all
-          open this. `Archive` only while another account is live — every
-          amount names an account, so the last one has nowhere to hand its
-          money to. It asks first, like archiving a category (U19). */}
+      {/* The account's OWN surface: its name and glyph, then its danger zone.
+          `Archive` only while another account is live — every amount names an
+          account, so the last one has nowhere to hand its money to. It asks
+          first, like archiving a category. */}
       {renamingAccount ? (
         <CategoryEditorSheet
           title={t('Edit account')}
@@ -1019,509 +947,230 @@ export function MoneyScreen({
 /* ------------------------------------------------------------------ */
 
 /**
- * EXPENSES / INCOMES — one sunken track, one lit thumb.
- *
- * The thumb is half the track less its padding, and it slides between the
- * halves over 380 ms on `bezier(.34,1.3,.64,1)`. The words stay put; their
- * colours follow the thumb — the label to ink, the figure to green on the lit
- * side — so the selected half is readable without the pane as well as with it.
+ * One of the four round actions: a 52 dp circle and its word under it, the
+ * whole column the target. `primary` is the gradient (the thing done most),
+ * `accent` the tinted AI, the rest the soft fill. A disabled one stays where it
+ * is at 40%: a row that loses a member when an account is archived is a row
+ * whose buttons move under the thumb.
  */
-function DirectionSelector({
-  direction,
-  expenses,
-  incomes,
-  currency,
-  onChange,
+function QuickAction({
+  label,
+  icon,
+  tone = 'neutral',
+  disabled = false,
+  onPress,
+  accessibilityLabel,
+  accessibilityHint,
 }: {
-  direction: Direction;
-  expenses: number;
-  incomes: number;
-  currency: string;
-  onChange: (next: Direction) => void;
+  label: string;
+  icon: IconName;
+  tone?: 'primary' | 'neutral' | 'accent';
+  disabled?: boolean;
+  onPress: () => void;
+  accessibilityLabel: string;
+  accessibilityHint?: string;
 }) {
-  const t = useT();
-  const [width, setWidth] = useState(0);
+  const fg = tone === 'primary' ? palette.onAcc : tone === 'accent' ? palette.acc : palette.ink;
   return (
-    <View
-      accessibilityRole="radiogroup"
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{
-        marginHorizontal: 16,
-        marginTop: 12,
-        flexDirection: 'row',
-        padding: 4,
-        gap: 8,
-        borderRadius: 22,
-        borderWidth: 1,
-        backgroundColor: 'rgba(236,241,238,0.028)',
-        borderColor: 'rgba(236,241,238,0.045)',
-      }}
+    <BubblePressable
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
+      radius={18}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled }}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          flex: 1,
+          minWidth: 0,
+          alignItems: 'center',
+          gap: 6,
+          paddingVertical: 2,
+          opacity: disabled ? 0.4 : 1,
+        },
+      ]}
     >
-      <SlidingThumb
-        index={direction === 'expense' ? 0 : 1}
-        count={2}
-        trackWidth={width - 2}
-        inset={4}
-        gap={8}
-        duration={380}
-        bezier={[0.34, 1.3, 0.64, 1]}
+      <View
         style={{
-          borderRadius: 18,
+          width: 52,
+          height: 52,
+          borderRadius: 26,
           overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: tint(0.3),
-          backgroundColor: tint(0.14),
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor:
+            tone === 'accent' ? tint(0.14) : tone === 'neutral' ? soft.fillStrong : undefined,
         }}
       >
-        <SpecularEdge color="rgba(236,241,238,0.12)" radius={18} />
-      </SlidingThumb>
-      <DirectionHalf
-        label={t('Expenses')}
-        value={expenses}
-        currency={currency}
-        selected={direction === 'expense'}
-        onPress={() => onChange('expense')}
-      />
-      <DirectionHalf
-        label={t('Incomes')}
-        value={incomes}
-        currency={currency}
-        selected={direction === 'income'}
-        onPress={() => onChange('income')}
-      />
-    </View>
+        {tone === 'primary' ? <GradientFill radius={26} /> : null}
+        <Icon name={icon} size={22} color={fg} />
+      </View>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.2}
+        style={[typeScale.label, { color: palette.inkSoft }]}
+      >
+        {label}
+      </Text>
+    </BubblePressable>
   );
 }
 
 /**
- * One half of the selector. The colours cross-fade over 250 ms: the lit and the
- * quiet version of each line are drawn on top of each other and the lit one's
- * opacity follows the selection — a colour cannot animate on the native driver,
- * and an opacity can.
+ * One half of `Spent | Earned`: its word and its total. The chosen half is the
+ * filled one (tint with a tint edge, its word in `acc`); the other is flat and
+ * muted. Neither side is good or bad — the colour means "the rows are this".
  */
-function DirectionHalf({
+function SideHalf({
   label,
   value,
-  currency,
   selected,
   onPress,
 }: {
   label: string;
   value: number;
-  /** Passed down rather than read here: the lib formats, the screen decides. */
-  currency: string;
   selected: boolean;
   onPress: () => void;
 }) {
-  const scale = useMotionScale();
   const units = useMoneyScale();
-  const lit = useRef(new Animated.Value(selected ? 1 : 0)).current;
-  const figure = formatMoney(value, currency, units);
-  useEffect(() => {
-    Animated.timing(lit, {
-      toValue: selected ? 1 : 0,
-      duration: 250 * scale,
-      easing: curve(motion.ease),
-      useNativeDriver: true,
-    }).start();
-  }, [lit, scale, selected]);
-
+  const figure = formatValue(value, units);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={`${label} ${figure}`}
-      style={{ flex: 1, paddingVertical: 13, paddingHorizontal: 14 }}
-    >
-      <View>
-        <Text
-          maxFontSizeMultiplier={1.3}
-          style={{ fontSize: 12.5, letterSpacing: 1.1 }}
-          className="font-semibold uppercase text-ink-muted"
-        >
-          {label}
-        </Text>
-        <Animated.View style={{ position: 'absolute', top: 0, left: 0, opacity: lit }}>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 12.5, letterSpacing: 1.1 }}
-            className="font-semibold uppercase text-ink"
-          >
-            {label}
-          </Text>
-        </Animated.View>
-      </View>
-      <View style={{ marginTop: 4 }}>
-        <RollingNumber
-          value={figure}
-          lineHeight={26}
-          duration={800}
-          style={{ fontSize: 21, letterSpacing: -0.5 }}
-          className="font-semibold text-ink-muted"
-        />
-        <Animated.View style={{ position: 'absolute', top: 0, left: 0, opacity: lit }}>
-          <RollingNumber
-            value={figure}
-            lineHeight={26}
-            duration={800}
-            style={{ fontSize: 21, letterSpacing: -0.5 }}
-            className="font-semibold text-green-bright"
-          />
-        </Animated.View>
-      </View>
-    </Pressable>
-  );
-}
-
-/**
- * A month chevron that nudges 3 dp in the direction it steps, under the finger —
- * the smallest possible "this moves the window that way".
- */
-function NudgeChevron({
-  direction,
-  disabled,
-  onPress,
-  accessibilityLabel,
-}: {
-  direction: -1 | 1;
-  disabled: boolean;
-  onPress: () => void;
-  accessibilityLabel: string;
-}) {
-  const scale = useMotionScale();
-  const nudge = useRef(new Animated.Value(0)).current;
-  const to = (value: number) =>
-    Animated.timing(nudge, {
-      toValue: value,
-      duration: motion.press * scale,
-      easing: curve(motion.ease),
-      useNativeDriver: true,
-    }).start();
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={() => to(direction * 3)}
-      onPressOut={() => to(0)}
-      disabled={disabled}
-      hitSlop={12}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      className="h-hit w-[40px] items-center justify-center"
-    >
-      <Animated.View style={{ transform: [{ translateX: nudge }] }}>
-        {disabled ? null : (
-          <Icon
-            name={direction < 0 ? 'chevron-left' : 'chevron-right'}
-            size={20}
-            color={palette.inkMuted}
-          />
-        )}
-      </Animated.View>
-    </Pressable>
-  );
-}
-
-/**
- * One subsection, as a pill. Glyph and name; the balance is the big figure above.
- *
- * Selected wears the theme gradient with `onAcc` text — this is a choice that
- * changes what the rest of the screen contains, so it has to be readable without
- * a tap. 38 tall, the glow at c2 30 %; the others sit quiet at ink 3.5 %.
- */
-function AccountChip({
-  account,
-  selected,
-  onPress,
-  onLongPress,
-  onMore,
-}: {
-  account: MoneyAccount;
-  selected: boolean;
-  onPress: () => void;
-  onLongPress: () => void;
-  /** The `⋯` on the selected chip: the hold's menu, by a tap (U11). */
-  onMore: () => void;
-}) {
-  const t = useT();
-
-  return (
-    <BubblePressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      delayLongPress={280}
-      radius="pill"
-      bubbleColor={selected ? palette.onAcc : palette.greenBright}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      accessibilityLabel={account.name}
-      accessibilityHint={
-        selected
-          ? t('Long press or tap the dots to edit the account')
-          : t('Long press to edit the account')
-      }
       style={(state) => [
         pressedStyle(state),
         {
-          height: 38,
-          flexDirection: 'row',
-          alignItems: 'center',
-          // A wrapping row never shrinks its items: a long name ran off the screen.
-          maxWidth: '100%',
-          paddingLeft: 16,
-          paddingRight: selected ? 5 : 16,
-          borderRadius: radius.pill,
-          overflow: 'hidden',
+          flex: 1,
+          minHeight: 56,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+          borderRadius: 14,
           borderWidth: 1,
+          backgroundColor: selected ? tint(0.14) : 'transparent',
+          borderColor: selected ? tint(0.32) : soft.edge,
         },
-        selected
-          ? {
-              // The chip that is selected decides what every figure under it
-              // means, so it is the one lit control on the screen. `boxShadow`
-              // and not `elevation` — see `theme/tokens.ts`.
-              borderColor: tint(0.5),
-            }
-          : { backgroundColor: 'rgba(236,241,238,0.035)', borderColor: 'transparent' },
       ]}
     >
-      {selected ? (
-        <>
-          <LinearGradient
-            {...gradientFill()}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          />
-          <SpecularEdge color="rgba(236,241,238,0.2)" radius={radius.pill} />
-        </>
-      ) : null}
-      <Text className="mr-sm text-label">{account.glyph}</Text>
       <Text
-        numberOfLines={1}
-        className={[
-          'shrink text-label',
-          selected ? 'font-semibold text-on-acc' : 'font-medium text-ink-muted',
-        ].join(' ')}
+        maxFontSizeMultiplier={1.3}
+        style={[typeScale.label, { color: selected ? palette.acc : palette.inkMuted }]}
       >
-        {account.name}
+        {label}
       </Text>
-      {/* ⋯ on the SELECTED chip only — see `lib/discoverability.ts`. A 28 dp
-          well that reaches 44 with slop, its right edge pulled into the chip's
-          padding so the pill does not grow by more than the mark. */}
-      {selected ? (
-        <Pressable
-          onPress={onMore}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('Options for {name}', { name: account.name })}
-          style={pressedStyle}
-          className="ml-sm h-[28px] w-[28px] items-center justify-center rounded-pill"
-        >
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              borderRadius: radius.pill,
-              backgroundColor: glass.inset,
-            }}
-          />
-          <Icon name="more-horizontal" size={16} color={palette.onAcc} />
-        </Pressable>
-      ) : null}
-    </BubblePressable>
+      <RollingNumber
+        value={figure}
+        lineHeight={typeScale.amount.lineHeight}
+        duration={800}
+        containerStyle={{ marginTop: 2 }}
+        style={[typeScale.amount, { color: selected ? palette.ink : palette.inkSoft }]}
+      />
+    </Pressable>
   );
 }
 
-/**
- * One category, as a tile with its share drawn round its glyph.
- *
- * The ring is what the row shape could never say: `10,300 AMD` is a number you
- * have to compare with five other numbers to place, and a third of a ring is a
- * third of the window at a glance. The figure stays, because "a third" is not
- * what you tell somebody when they ask what you spent on transport.
- *
- * A zero keeps its tile and reads as an empty ring — see the header. Hiding it
- * would rearrange the grid every time the window moved, and `Fun 0` this month is
- * half the information on the screen.
- */
-function CategoryTile({
-  category,
-  total,
-  share,
-  budget,
-  currency,
-  onPress,
-  onLongPress,
-  onOpen,
-}: {
-  category: MoneyCategory;
-  total: number;
-  /** 0–1 of the direction's total for the window. */
-  share: number;
-  /**
-   * M1 — the month's budget, when this category has one and the window sits in
-   * one month. A THIN outer arc, coral only past 100% (`overBudget`, the danger
-   * hue's one other use), and the line under the figure says it in words.
-   */
-  budget: BudgetStatus | null;
-  currency: string;
-  onPress: () => void;
-  onLongPress: () => void;
-  /** The `›` strip: the category's own screen, as the hold opens (U11, #20). */
-  onOpen: () => void;
-}) {
-  const t = useT();
-  const lang = useLanguage();
-  const units = useMoneyScale();
-  const budgetLine = budget ? tileBudgetLine(budget, currency, units, lang) : null;
+/** The theme's three stops for the three largest categories; the rest is grey. */
+function rankColor(rank: number | null): string {
+  if (rank === 0) return palette.c1;
+  if (rank === 1) return palette.c2;
+  if (rank === 2) return palette.c3;
+  return 'rgba(236,241,238,0.55)';
+}
 
+/**
+ * The side's split as one 6 dp bar: the top three in the theme's stops, then
+ * the rest. A track alone when nothing was recorded. Decorative to a screen
+ * reader — the rows say the same in words.
+ */
+function ShareBar({ segments }: { segments: ReturnType<typeof shareSegments> }) {
   return (
     <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
       style={{
-        height: 160,
-        flexDirection: 'row',
-        borderRadius: radius.card,
+        height: 6,
+        borderRadius: 3,
         overflow: 'hidden',
-        borderWidth: 1,
-        backgroundColor: 'rgba(236,241,238,0.055)',
-        borderColor: total > 0 ? tint(0.24) : 'rgba(236,241,238,0.06)',
+        flexDirection: 'row',
+        gap: 2,
+        backgroundColor: segments.length === 0 ? soft.track : 'transparent',
       }}
     >
-      <SpecularEdge
-        color={total > 0 ? 'rgba(236,241,238,0.1)' : 'rgba(236,241,238,0.06)'}
-        radius={radius.card}
-      />
-      {/* THE BODY — a tap adds an amount here. */}
-      <BubblePressable
-        onPress={onPress}
-        onLongPress={onLongPress}
-        delayLongPress={280}
-        radius={radius.card}
-        accessibilityRole="button"
-        accessibilityLabel={`${category.name}, ${formatMoney(total, currency, units)}${
-          budgetLine ? `. ${t('Budget')}: ${budgetLine}` : ''
-        }`}
-        accessibilityHint={t(
-          'Tap to add an amount here. Long press or tap the arrow to open the category.',
-        )}
-        style={(state) => [
-          pressedStyle(state),
-          {
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingHorizontal: 8,
-          },
-        ]}
-      >
-        {budget ? (
-          <ProgressRing
-            fraction={budget.fraction}
-            size={74}
-            stroke={2}
-            color={budget.over ? overBudget : palette.greenBright}
-            trackColor={palette.hairline}
-          >
-            <ProgressRing fraction={share} size={62} stroke={3.5}>
-              <Text className="text-[24px]">{category.glyph}</Text>
-            </ProgressRing>
-          </ProgressRing>
-        ) : (
-          <ProgressRing fraction={share} size={62} stroke={3.5}>
-            <Text className="text-[24px]">{category.glyph}</Text>
-          </ProgressRing>
-        )}
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-          style={{ fontSize: 14.5, marginTop: 11 }}
-          className="w-full text-center font-medium text-ink"
-        >
-          {category.name}
-        </Text>
-        {/* The total ROLLS to a new month's figure, with the ring beside it. */}
-        <RollingNumber
-          value={formatMoney(total, currency, units)}
-          lineHeight={19}
-          duration={700}
-          containerStyle={{ marginTop: 2 }}
-          style={{ fontSize: 14.5 }}
-          className={['font-semibold', total > 0 ? 'text-green-bright' : 'text-ink-faint'].join(
-            ' ',
-          )}
-        />
-        {budgetLine ? (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 12.5, color: budget?.over ? overBudget : palette.inkFaint }}
-            className="mt-[2px] w-full text-center font-medium tabular-nums"
-          >
-            {budgetLine}
-          </Text>
-        ) : (
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 12.5, letterSpacing: 1.1 }}
-            className="mt-[2px] font-semibold uppercase tabular-nums text-ink-faint"
-          >
-            {total > 0 ? `${Math.round(share * 100)}%` : '\u2014'}
-          </Text>
-        )}
-        {/* `+`, 24 dp, in the body's corner: what a tap on the body does.
-            A mark, not a second target — the whole body is the target. */}
+      {segments.map((segment) => (
         <View
-          accessible={false}
-          pointerEvents="none"
+          key={segment.key}
           style={{
-            position: 'absolute',
-            top: 8,
-            right: 8,
-            width: 24,
-            height: 24,
-            borderRadius: 12,
-            borderWidth: 1,
-            borderColor: glass.raisedEdge,
-            backgroundColor: glass.raised,
-            alignItems: 'center',
-            justifyContent: 'center',
+            flex: segment.fraction,
+            backgroundColor:
+              segment.rank === null ? 'rgba(236,241,238,0.18)' : rankColor(segment.rank),
           }}
-        >
-          <Icon name="plus" size={13} color={palette.inkMuted} />
-        </View>
-      </BubblePressable>
-      {/* THE STRIP — `›`, the full height, behind a hairline: opens the
-          category, as the hold does. Its own zone, so a thumb aiming at the
-          tile cannot land on it by accident. */}
-      <Pressable
-        onPress={onOpen}
-        accessibilityRole="button"
-        accessibilityLabel={t('Open {name}', { name: category.name })}
-        style={(state) => [
-          pressedStyle(state),
-          {
-            width: TOUCH_MIN,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderLeftWidth: 1,
-            borderLeftColor: palette.hairline,
-          },
-        ]}
-      >
-        <Icon name="chevron-right" size={18} color={palette.inkMuted} />
-      </Pressable>
+        />
+      ))}
     </View>
   );
 }
 
 /**
- * The "Due today" card (M2, design 13b): one occurrence, oldest first, and the
- * two answers. `Confirm` is the filled one — it is what usually happened — and
- * `Skip` the quiet one. Neither is destructive and both have an Undo, so neither
- * asks first. A catch-up of several shows `+N more` under the answers, which
- * opens the list.
+ * A "Where it went" row: the category's emoji tile, name and figure, then the
+ * bar and its note. The whole row opens the category (the `›` says so).
+ */
+function CategoryRow({
+  row,
+  currency,
+  onPress,
+}: {
+  row: WhereRow;
+  currency: string;
+  onPress: () => void;
+}) {
+  const t = useT();
+  const units = useMoneyScale();
+  const noteColor =
+    row.noteTone === 'coral' ? danger : row.noteTone === 'accent' ? palette.acc : palette.inkMuted;
+  return (
+    <ListRow
+      title={row.name}
+      glyph={row.glyph}
+      value={formatValue(row.total, units)}
+      valueTone={row.total > 0 ? 'default' : 'muted'}
+      onPress={onPress}
+      accessibilityLabel={`${row.name}, ${formatMoney(row.total, currency, units)}, ${row.note}`}
+      accessibilityHint={t('Opens the category')}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <ProgressBar
+            fraction={row.fraction}
+            tick={row.tick ?? undefined}
+            over={row.over}
+            color={row.budgeted ? palette.acc : rankColor(row.rank)}
+          />
+        </View>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={1.2}
+          style={[
+            typeScale.micro,
+            { width: 92, textAlign: 'right', color: noteColor, fontVariant: ['tabular-nums'] },
+          ]}
+        >
+          {row.note}
+        </Text>
+      </View>
+    </ListRow>
+  );
+}
+
+/**
+ * The "Due today" card (M2): one occurrence, oldest first, and the two answers.
+ * `Confirm` is the filled one — it is what usually happened — and the skip the
+ * outlined one. Neither is destructive and both have an Undo, so neither asks
+ * first. A catch-up of several shows `+N more due`, which opens the list.
  */
 function DueCard({
   occurrence,
@@ -1558,121 +1207,93 @@ function DueCard({
     .filter(Boolean)
     .join(' · ');
   return (
-    <View style={{ marginHorizontal: 16, marginTop: 12 }}>
-      <GlassSurface tier="lit" radius={radius.card}>
-        <View className="p-lg">
-          <Kicker tone="green">{dueWord(date, today, lang)}</Kicker>
-          <Text
-            numberOfLines={2}
-            maxFontSizeMultiplier={1.3}
-            className="mt-xs text-body font-semibold text-ink"
-          >
-            {`${glyph} ${name} · ${formatMoney(item.value, currency, units)}`}
-          </Text>
-          <Text maxFontSizeMultiplier={1.3} className="mt-[2px] text-label text-ink-muted">
-            {detail}
-          </Text>
-          <View className="mt-md flex-row" style={{ gap: 8 }}>
-            <View className="flex-1">
-              <PrimaryButton label={t('Confirm')} onPress={onConfirm} />
-            </View>
-            <View className="flex-1">
-              <PrimaryButton
-                label={skipLabel(item.schedule, lang)}
-                variant="ghost"
-                onPress={onSkip}
-              />
-            </View>
-          </View>
-          {more > 0 ? (
-            <Pressable
-              onPress={onMore}
-              accessibilityRole="button"
-              style={pressedStyle}
-              className="mt-sm h-hit justify-center"
-            >
-              <Text maxFontSizeMultiplier={1.3} className="text-label font-medium text-ink-muted">
-                {t('+{n} more due', { n: more })}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </GlassSurface>
-    </View>
-  );
-}
-
-/**
- * One door in the row of plans at the foot: a glyph, the name, a short count
- * and a `›`. 56 dp, glass, like every other row that goes somewhere. `alert`
- * puts the count in coral — only ever for a budget past 100%.
- */
-function PlanDoor({
-  glyph,
-  label,
-  detail,
-  alert = false,
-  onPress,
-}: {
-  glyph: string;
-  label: string;
-  detail: string;
-  alert?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <BubblePressable
-      onPress={onPress}
-      radius={radius.row}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}. ${detail}`}
-      style={(state) => [
-        pressedStyle(state),
-        {
-          minHeight: 56,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: 16,
-          borderRadius: radius.row,
-          borderWidth: 1,
-          borderColor: glass.raisedEdge,
-          backgroundColor: glass.raised,
-        },
-      ]}
-    >
-      <Text
-        maxFontSizeMultiplier={1.3}
-        style={{ fontSize: 18, width: 28 }}
-        className="text-ink-muted"
-      >
-        {glyph}
+    <Card tone="accent">
+      <Text maxFontSizeMultiplier={1.3} style={[typeScale.label, { color: palette.acc }]}>
+        {dueWord(date, today, lang)}
       </Text>
       <Text
-        numberOfLines={1}
+        numberOfLines={2}
         maxFontSizeMultiplier={1.3}
-        className="flex-1 text-body font-medium text-ink"
+        style={[typeScale.h2, { marginTop: 4, color: palette.ink }]}
       >
-        {label}
+        {`${glyph} ${name} · ${formatMoney(item.value, currency, units)}`}
       </Text>
       <Text
-        numberOfLines={1}
         maxFontSizeMultiplier={1.3}
-        style={{ fontSize: 13, color: alert ? overBudget : palette.inkFaint, maxWidth: '45%' }}
-        className="mr-sm tabular-nums"
+        style={[typeScale.label, { marginTop: 2, color: palette.inkMuted }]}
       >
         {detail}
       </Text>
-      <Icon name="chevron-right" size={16} color={palette.inkFaint} />
-    </BubblePressable>
+      <View style={{ marginTop: 12, flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <PrimaryButton label={t('Confirm')} onPress={onConfirm} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <SecondaryButton
+            label={skipLabel(item.schedule, lang)}
+            onPress={onSkip}
+            size="large"
+            fullWidth
+          />
+        </View>
+      </View>
+      {more > 0 ? (
+        <TextButton label={t('+{n} more due', { n: more })} onPress={onMore} align="start" />
+      ) : null}
+    </Card>
   );
 }
 
 /**
- * A row on the Accounts sheet: a label, a faint line under it, and a `›`.
- *
- * `IntervalRow` below is the same geometry carrying a CHOICE — it renders a ✓ and
- * lives in a radio group. This one is a door, so it has neither.
+ * A period chevron that nudges 3 dp the way it steps, under the finger — the
+ * smallest possible "this moves the window that way". Gone (but still holding
+ * its place) on `All time`, which has nowhere to step.
  */
+function NudgeChevron({
+  direction,
+  disabled,
+  onPress,
+  accessibilityLabel,
+}: {
+  direction: -1 | 1;
+  disabled: boolean;
+  onPress: () => void;
+  accessibilityLabel: string;
+}) {
+  const scale = useMotionScale();
+  const nudge = useRef(new Animated.Value(0)).current;
+  const to = (value: number) =>
+    Animated.timing(nudge, {
+      toValue: value,
+      duration: motion.press * scale,
+      easing: curve(motion.ease),
+      useNativeDriver: true,
+    }).start();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => to(direction * 3)}
+      onPressOut={() => to(0)}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Animated.View style={{ transform: [{ translateX: nudge }] }}>
+        {disabled ? null : (
+          <Icon
+            name={direction < 0 ? 'chevron-left' : 'chevron-right'}
+            size={20}
+            color={palette.inkMuted}
+          />
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** A row on the Accounts sheet: a label, a muted line under it, and a `›`. */
 function SheetRow({
   label,
   detail,
@@ -1691,14 +1312,21 @@ function SheetRow({
       className="h-row-lg flex-row items-center px-lg"
     >
       <View className="flex-1 pr-md">
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} className="text-body text-ink">
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={[typeScale.body, { fontFamily: fonts.uiMedium, color: palette.ink }]}
+        >
           {label}
         </Text>
         {detail ? (
           <Text
             numberOfLines={1}
             maxFontSizeMultiplier={1.3}
-            className="mt-[2px] text-label tabular-nums text-ink-faint"
+            style={[
+              typeScale.label,
+              { marginTop: 2, color: palette.inkMuted, fontVariant: ['tabular-nums'] },
+            ]}
           >
             {detail}
           </Text>
@@ -1710,11 +1338,9 @@ function SheetRow({
 }
 
 /**
- * One category's share of the range, as a figure and a bar.
- *
- * Not a chart: eight lines on one plot is eight lines and no answer. What the
- * grid above cannot say is WHICH category is the reason the line moved, and a
- * sorted five with a bar apiece says exactly that.
+ * A row of the interval sheet: the same geometry as `SheetRow`, carrying a
+ * CHOICE — a ✓ on the selected one, in a radio group, no `›`. The detail line is
+ * what the screen will say once it is chosen, so the sheet is a preview.
  */
 function IntervalRow({
   label,
@@ -1738,15 +1364,21 @@ function IntervalRow({
     >
       <View className="flex-1">
         <Text
-          className={['text-body', selected ? 'font-semibold text-green-bright' : 'text-ink'].join(
-            ' ',
-          )}
+          style={[
+            typeScale.body,
+            {
+              fontFamily: selected ? fonts.uiSemibold : fonts.ui,
+              color: selected ? palette.acc : palette.ink,
+            },
+          ]}
         >
           {label}
         </Text>
-        <Text className="text-label tabular-nums text-ink-faint">{detail}</Text>
+        <Text style={[typeScale.label, { color: palette.inkMuted, fontVariant: ['tabular-nums'] }]}>
+          {detail}
+        </Text>
       </View>
-      {selected ? <Icon name="check" size={16} color={palette.greenBright} /> : null}
+      {selected ? <Icon name="check" size={16} color={palette.acc} /> : null}
     </Pressable>
   );
 }

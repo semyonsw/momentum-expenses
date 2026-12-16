@@ -2,9 +2,9 @@
  * MoneyCalendar — a month of spending (or of income) as squares, the second
  * view of the finance history (M4).
  *
- *   (Expenses)(Incomes)
- *   ‹      September 2026      ›
- *        171,400 AMD spent
+ *   [ Expenses | Incomes ]
+ *   ‹ Aug      September 2026      Oct ›
+ *              171,400 AMD spent
  *   ┌ WHOLE MONTH · NOT ON ANY DAY ───────────┐
  *   │ (🏠 Rent · 150,000) (📱 Phone · 5,900)   │
  *   └─────────────────────────────────────────┘
@@ -25,7 +25,12 @@
  * totals in a row is the common case, and leaving the grid on every tap would
  * make it three round trips.
  *
- * The (Expenses)(Incomes) chips are the trend's: the same words for the same
+ * 3.1 restyle: the switch is the Day view's compact `Segmented`, the month
+ * steps say which month they land on (`‹ Aug`, `Oct ›` — no bare chevrons),
+ * the whole-month strip is a card of `ListRow`s, and the two paragraphs under
+ * the grid became the legend alone.
+ *
+ * The Expenses | Incomes switch is the trend's: the same words for the same
  * choice on the same screen. Local state, opening on expenses — the calendar
  * is a calendar of spending first, and switching it is a look, not a setting.
  *
@@ -38,10 +43,12 @@
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { BubblePressable } from './bubbles';
+import { SecondaryButton } from './buttons';
 import { Icon } from './Icon';
 import { Pressable } from './Pressable';
 import { pressedStyle } from './motion';
-import { GlassCard, Kicker, SelectChip, TextButton } from './primitives';
+import { Card, ListRow, Segmented } from './ui';
 import { useLanguage, useT } from '../hooks/useT';
 import { parseDay, weekdayInitials } from '../lib/days';
 import { tap } from '../lib/feedback';
@@ -59,8 +66,17 @@ import {
   type SpendDay,
   type SpendLevel,
 } from '../lib/moneyCalendar';
-import { greenSteps, heat, palette } from '../theme/tokens';
+import { shortMonth } from '../lib/moneyHistoryChart';
+import { fonts, greenSteps, heat, palette, touchMin, typeScale } from '../theme/tokens';
 import type { ID } from '../types/models';
+
+const MUTED = {
+  fontFamily: fonts.ui,
+  fontSize: 13,
+  lineHeight: 18,
+  color: palette.inkMuted,
+  fontVariant: ['tabular-nums' as const],
+};
 
 export function MoneyCalendar({
   amounts,
@@ -74,7 +90,7 @@ export function MoneyCalendar({
 }: {
   /** The whole log: the lib filters to the account. */
   amounts: readonly Amount[];
-  /** The subsection the history was opened for. */
+  /** The account the history was opened for. */
   accountId: ID;
   categories: readonly MoneyCategory[];
   currency: string;
@@ -82,7 +98,7 @@ export function MoneyCalendar({
   today: string;
   /** The history's day: the calendar opens on its month. */
   day: string;
-  /** `Open this day`: show that day in the history's day list. */
+  /** `Open this day`: show that day in the history's day card. */
   onOpenDay: (day: string) => void;
 }) {
   const t = useT();
@@ -109,7 +125,6 @@ export function MoneyCalendar({
   const initials = weekdayInitials(lang);
 
   const step = (delta: number) => {
-    tap();
     const next = new Date(cursor.year, cursor.month + delta, 1);
     setCursor({ year: next.getFullYear(), month: next.getMonth() });
     setPicked(null);
@@ -130,95 +145,87 @@ export function MoneyCalendar({
 
   return (
     <>
-      <View className="mx-lg flex-row flex-wrap">
-        {(
-          [
-            { value: 'expense', label: t('Expenses') },
-            { value: 'income', label: t('Incomes') },
-          ] as const
-        ).map((option) => (
-          <SelectChip
-            key={option.value}
-            label={option.label}
-            selected={option.value === direction}
-            onPress={() => {
-              tap();
-              setDirection(option.value);
-            }}
-          />
-        ))}
-      </View>
+      <Segmented
+        size="compact"
+        options={[
+          { value: 'expense' as const, label: t('Expenses') },
+          { value: 'income' as const, label: t('Incomes') },
+        ]}
+        value={direction}
+        onChange={(value) => {
+          setDirection(value);
+          setPicked(null);
+        }}
+        accessibilityLabel={t('Expenses or incomes')}
+      />
 
-      <View className="mx-lg flex-row items-center">
-        <Pressable
-          onPress={() => step(-1)}
-          hitSlop={12}
-          accessibilityRole="button"
+      <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <MonthStep
+          label={shortMonth(cursor.month - 1)}
+          side="back"
           accessibilityLabel={t('The month before')}
-          style={pressedStyle}
-          className="h-hit w-[44px] items-center justify-center"
-        >
-          <Icon name="chevron-left" size={20} color={palette.inkMuted} />
-        </Pressable>
-        <View className="flex-1 items-center">
-          <Text className="text-title font-semibold tabular-nums text-ink">{cal.label}</Text>
-          <Text className="text-label tabular-nums text-ink-muted">
+          onPress={() => step(-1)}
+        />
+        <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+            style={[typeScale.h2, { color: palette.ink }]}
+          >
+            {cal.label}
+          </Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={MUTED}>
             {income
               ? t('{total} received', { total: formatMoney(cal.total, currency, scale) })
               : t('{total} spent', { total: formatMoney(cal.total, currency, scale) })}
           </Text>
         </View>
-        <Pressable
-          onPress={() => step(1)}
-          hitSlop={12}
-          accessibilityRole="button"
+        <MonthStep
+          label={shortMonth(cursor.month + 1)}
+          side="forward"
           accessibilityLabel={t('The month after')}
-          style={pressedStyle}
-          className="h-hit w-[44px] items-center justify-center"
-        >
-          <Icon name="chevron-right" size={20} color={palette.inkMuted} />
-        </Pressable>
+          onPress={() => step(1)}
+        />
       </View>
 
       {/* Whole-month amounts: on no day, so above the days rather than on the 1st. */}
       {cal.whole.length > 0 ? (
-        <GlassCard tone="sunken" className="mx-lg mt-md px-md py-sm">
-          <Kicker>{t('Whole month · not on any day')}</Kicker>
-          <View className="mt-xs flex-row flex-wrap">
-            {cal.whole.map((item) => {
-              const category = byId.get(item.categoryId);
-              return (
-                <View
-                  key={item.categoryId}
-                  className="mb-xs mr-sm h-[30px] flex-row items-center rounded-pill px-md"
-                  /* A wrapping row does not shrink its items: a long name ran the
-                     pill off the card and wrapped inside its fixed 30 dp. */
-                  style={{ backgroundColor: heat.empty, maxWidth: '100%' }}
-                >
-                  <Text numberOfLines={1} className="shrink text-label tabular-nums text-ink">
-                    {`${category?.glyph ?? '•'} ${category?.name ?? t('Archived')} · ${formatValue(item.total, scale)}`}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        </GlassCard>
+        <Card style={{ marginTop: 12, paddingVertical: 4 }}>
+          <Text maxFontSizeMultiplier={1.3} style={[MUTED, { paddingTop: 8 }]}>
+            {t('Whole month, on no day')}
+          </Text>
+          {cal.whole.map((item, index) => {
+            const category = byId.get(item.categoryId);
+            return (
+              <ListRow
+                key={item.categoryId}
+                glyph={category?.glyph ?? '•'}
+                title={category?.name ?? t('Archived')}
+                value={`${income ? '+' : '−'}${formatValue(item.total, scale)}`}
+                valueTone={income ? 'accent' : 'default'}
+                divider={index < cal.whole.length - 1}
+              />
+            );
+          })}
+        </Card>
       ) : null}
 
-      <View className="mx-lg mt-md flex-row">
+      <View style={{ marginTop: 16, flexDirection: 'row' }}>
         {initials.map((initial, index) => (
           <Text
             key={`${initial}${index}`}
-            className="flex-1 text-center text-micro font-semibold text-ink-faint"
+            maxFontSizeMultiplier={1.2}
+            style={[MUTED, { flex: 1, textAlign: 'center', color: palette.inkFaint }]}
           >
             {initial}
           </Text>
         ))}
       </View>
 
-      <View className="mx-lg mt-xs">
+      <View style={{ marginTop: 4 }}>
         {cal.weeks.map((week, index) => (
-          <View key={index} className="flex-row">
+          <View key={index} style={{ flexDirection: 'row' }}>
             {week.map((cell, position) => (
               <SpendCell
                 key={cell.date ?? `pad${position}`}
@@ -237,51 +244,99 @@ export function MoneyCalendar({
             {/* Short last week rather than padded, like the task month. */}
             {week.length < 7
               ? Array.from({ length: 7 - week.length }, (_, i) => (
-                  <View key={`tail${i}`} className="flex-1" />
+                  <View key={`tail${i}`} style={{ flex: 1 }} />
                 ))
               : null}
           </View>
         ))}
       </View>
 
-      <GlassCard className="mx-lg mt-md flex-row items-center px-lg py-md">
-        <Text className="flex-1 text-label tabular-nums text-ink">{line}</Text>
+      <Card style={{ marginTop: 12, gap: 10 }}>
+        <Text maxFontSizeMultiplier={1.3} style={[typeScale.body, { color: palette.ink }]}>
+          {cal.total === 0 && !pickedCell
+            ? income
+              ? t('No incomes this month.')
+              : t('No spending this month.')
+            : line}
+        </Text>
         {pickedCell?.date ? (
-          <TextButton
+          <SecondaryButton
             label={t('Open this day')}
+            icon="calendar"
             onPress={() => onOpenDay(pickedCell.date as string)}
           />
         ) : null}
-      </GlassCard>
+      </Card>
 
-      {cal.total === 0 ? (
-        <Text className="mx-lg mt-md text-label text-ink-muted">
-          {income
-            ? t('Record an income and its day fills in here, darker the more came in.')
-            : t('Record an amount and its day fills in here, darker the more it cost.')}
+      <View style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text maxFontSizeMultiplier={1.3} style={MUTED}>
+          {t('Less')}
         </Text>
-      ) : null}
-
-      <View className="mx-lg mt-lg flex-row items-center">
-        <Kicker>{t('Less')}</Kicker>
-        <View className="mx-sm h-[6px] flex-1 flex-row overflow-hidden rounded-pill">
+        <View
+          style={{
+            flex: 1,
+            height: 6,
+            flexDirection: 'row',
+            overflow: 'hidden',
+            borderRadius: 9999,
+          }}
+        >
           {greenSteps().map((fill) => (
-            <View key={fill} className="h-[6px] flex-1" style={{ backgroundColor: fill }} />
+            <View key={fill} style={{ flex: 1, height: 6, backgroundColor: fill }} />
           ))}
         </View>
-        <Kicker>{t('More')}</Kicker>
+        <Text maxFontSizeMultiplier={1.3} style={MUTED}>
+          {t('More')}
+        </Text>
       </View>
-
-      <Text className="mx-lg mt-md text-label text-ink-faint">
-        {income
-          ? t(
-              'Incomes only: transfers between your accounts are not income. The biggest day of the month is the darkest; every other day is shaded against it.',
-            )
-          : t(
-              'Expenses only: incomes, and transfers between your accounts, are not spending. The dearest day of the month is the darkest; every other day is shaded against it.',
-            )}
-      </Text>
     </>
+  );
+}
+
+/** `‹ Aug` / `Oct ›`: a month step that says where it lands. */
+function MonthStep({
+  label,
+  side,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  side: 'back' | 'forward';
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  const back = side === 'back';
+  return (
+    <BubblePressable
+      onPress={onPress}
+      radius="pill"
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: touchMin,
+          minWidth: 64,
+          paddingHorizontal: 6,
+          marginLeft: back ? -6 : 0,
+          marginRight: back ? 0 : -6,
+          borderRadius: 9999,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: back ? 'flex-start' : 'flex-end',
+          gap: 2,
+        },
+      ]}
+    >
+      {back ? <Icon name="chevron-left" size={16} color={palette.inkSoft} /> : null}
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={{ fontFamily: fonts.uiMedium, fontSize: 14, lineHeight: 18, color: palette.inkSoft }}
+      >
+        {label}
+      </Text>
+      {back ? null : <Icon name="chevron-right" size={16} color={palette.inkSoft} />}
+    </BubblePressable>
   );
 }
 
@@ -338,28 +393,39 @@ function SpendCell({
       className="flex-1 p-[2px]"
     >
       <View
-        className="h-[50px] items-center rounded-cell pt-[4px]"
         style={{
+          height: 50,
+          alignItems: 'center',
+          paddingTop: 4,
+          borderRadius: 10,
           backgroundColor: fillOf(cell.level, cell.isFuture),
           ...(selected
             ? { borderWidth: 1.5, borderColor: palette.ink }
             : cell.isToday
-              ? { borderWidth: 1, borderColor: palette.greenBright }
+              ? { borderWidth: 1, borderColor: palette.acc }
               : {}),
         }}
       >
         <Text
-          className={`text-micro tabular-nums ${onFill ? 'text-on-acc' : 'text-ink-faint'}`}
-          style={{ letterSpacing: 0 }}
+          maxFontSizeMultiplier={1.1}
+          style={{
+            fontFamily: fonts.ui,
+            fontSize: 12.5,
+            lineHeight: 16,
+            color: onFill ? palette.onAcc : palette.inkFaint,
+          }}
         >
           {cell.day}
         </Text>
         <Text
           numberOfLines={1}
-          className={`text-micro font-semibold tabular-nums ${
-            onFill ? 'text-on-acc' : figure ? 'text-ink' : 'text-ink-faint'
-          }`}
-          style={{ letterSpacing: 0 }}
+          maxFontSizeMultiplier={1.1}
+          style={{
+            fontFamily: fonts.num,
+            fontSize: 12.5,
+            lineHeight: 16,
+            color: onFill ? palette.onAcc : figure ? palette.ink : palette.inkFaint,
+          }}
         >
           {figure || '·'}
         </Text>

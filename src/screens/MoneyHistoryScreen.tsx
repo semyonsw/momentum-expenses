@@ -1,116 +1,101 @@
 /**
- * MoneyHistoryScreen — one day in full, then the two lines and the share.
+ * MoneyHistoryScreen — the past of ONE account: a chart, where it went, a day.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹ EXPENSE HISTORY · CASH                     │
- *   │ ONE DAY AT A TIME                            │
- *   │ ‹        12 September 2026        ›          │
- *   │ 🚌 Transport                    400 AMD    › │
- *   │    taxi to the gym                           │
- *   │ 🧊 Food                       2,600 AMD    › │
- *   │    no note                                   │
- *   │ Spent 3,000 AMD · received 0 AMD             │
- *   │ EXPENSES OVER TIME                           │
- *   │ (Expenses)(Incomes)                          │
- *   │ (Week)(Month)(3 months)(Year)(All)           │
- *   │  ╱╲    ╱╲                                    │
+ *   │ ‹ Back                                       │
+ *   │ History                                      │
+ *   │ Cash                                         │
+ *   │ [  Day  |  Calendar  |  Categories  ]        │
+ *   │ [ Expenses | Incomes ]                       │
+ *   │ ( 1W  1M  3M  1Y  All )                      │
+ *   │ ▮ Spent per day   ━ Balance                  │
+ *   │  ╱╲    ╱╲  ━━━━━━━━━━●                       │
  *   │ ╱  ╲__╱  ╲___                                │
- *   │ BALANCE OVER THE SAME RANGE                  │
- *   │ WHERE IT WENT                                │
- *   │ 🚌 Transport        10,300 AMD      36%      │
+ *   │ 36,400 spent · 1,213 a day on average        │
+ *   │ Top categories                               │
+ *   │ 🚌 Transport                10,300           │
+ *   │    ▬▬▬▬▬▬▬▬▬▬────────────────────   36%      │
+ *   │ 16 December           ‹ 15 Dec   17 Dec ›    │
+ *   │ ┌ 🚌 Transport                −400 AMD ›  ┐  │
+ *   │ │    taxi to the gym                      │  │
+ *   │ └─────────────────────────────────────────┘  │
+ *   │ Spent 400 · received 0             [Today]   │
+ *   │ 📖 Monthly recap                           › │
+ *   │ ✦ Insights                       2 found   › │
+ *   │ ⚙ Finance settings                         › │
  *   └──────────────────────────────────────────────┘
  *
- * ── THE DAY LIST IS WHERE A NOTE FINALLY GETS READ ────────────────────────
+ * ── 3.1: ONE CHART, AND THE DAY UNDER IT ──────────────────────────────────
+ *
+ * 3.0 opened on the day list, then two fixed-width charts each under its own
+ * kicker and paragraph, then the shares. The redesign (History.dc.html) reads
+ * top-down as a zoom: the shape of the range, which categories made it, then one
+ * day of it in full. The two charts became one (`TrendChart`, the reasons are in
+ * `lib/moneyHistoryChart.ts`), the two rows of chips became two `Segmented`
+ * tracks, and the paragraphs that explained the chart went: the legend names
+ * both lines and the summary says the numbers.
+ *
+ * ── THE DAY CARD IS WHERE A NOTE FINALLY GETS READ ────────────────────────
  *
  * Every amount can carry a sentence saying what it was for, and for three
- * releases the only place one appeared was inside one category's own list, in
- * whatever window that screen had been opened with. So reading back a single
- * Tuesday — what did I actually spend this on — meant opening eight categories
- * and reassembling the day in your head, and the notes were in practice
- * write-only.
+ * releases the only place one appeared was inside one category's own list. The
+ * day card is that Tuesday whole: every category, both directions, in the order
+ * the amounts were written down, each with its note on a line of its own.
  *
- * The day list is that Tuesday, whole: every category, both directions, in the
- * order the amounts were written down, each with its note on a line of its own.
- * It is deliberately the FIRST thing on this screen and not a fourth chart,
- * because "what was that 2,600" is a question with an exact answer sitting in
- * the log, and everything below it is a shape rather than an answer.
+ * It does NOT follow the Expenses | Incomes switch. That picks which area is
+ * drawn; a day is not a direction, and hiding the morning's income behind a
+ * switch meant for a chart would make the day's own total unreadable.
  *
- * It does NOT follow the direction chips. Those pick which line is drawn; a day
- * is not a direction, and hiding the morning's income behind a chip meant for a
- * chart would make the day's own total unreadable against its rows.
+ * ── MONEY IN AND OUT, WITHOUT RED AND GREEN ───────────────────────────────
  *
- * ── THE WINDOW AND THE RANGE ARE STILL TWO QUESTIONS ───────────────────────
+ * 3.0 painted this screen alone in `moneyTone` red and green. 3.1 spends one
+ * accent: money out is ink with a minus, money in is the accent with a plus —
+ * the sign carries the direction for a colour-blind reading and the accent says
+ * "this one is good news" without a second hue. A transfer's halves stay ink
+ * even inbound: moving money between your own pockets is neither.
  *
- * That argument has not changed and it is why this screen exists at all: the
- * expenses screen's `‹ September 2026 ›` is a FILTER — how much this month — and
- * everything here is a SERIES — is it going up. They were stacked on one screen,
- * which meant the answer to the second question was four scrolls under the answer
- * to the first, and the two controls sat close enough together to look like one
- * control that was behaving strangely.
+ * ── THE WINDOW AND THE RANGE ARE STILL TWO QUESTIONS ──────────────────────
  *
- * THE SUBSECTION IS NOT ONE OF THE TWO QUESTIONS. It came with the tap — these
- * are the lines for the chip the money screen was reading — because a chart
- * whose total disagrees with the screen it was opened from is a chart nobody can
- * use, and that is exactly what summing Cash and Online here would produce.
+ * Finance's `‹ September ›` is a FILTER — how much this month — and everything
+ * here is a SERIES — is it going up. The account came with the tap, because a
+ * chart whose total disagrees with the screen it was opened from is a chart
+ * nobody can use. The range is seeded from the setting and then owned here: a
+ * glance at the year must not silently change what tomorrow opens on.
  *
- * So the filter stays on the section and the series moved behind the glyph, which
- * is the same glyph in the same corner as the training log's and the daily tasks'.
- * The direction chips come WITH it: which of expenses or incomes a line is drawn
- * from is a property of the line, and reaching back to the tiles on the previous
- * screen to change it would be the one control that stayed behind.
+ * ── DAY | CALENDAR | CATEGORIES ───────────────────────────────────────────
  *
- * ── DAY | CALENDAR (M4) | CATEGORIES ───────────────────────────────────────
+ * `Calendar` is a month as squares (`components/MoneyCalendar`), and its `Open
+ * this day` lands back on `Day` at the day tapped. `Categories` is the hand-
+ * picked question: tick categories, pick a period, read what went out and came
+ * in. Every rule is `lib/moneyFilter.ts`; this draws it.
  *
- * The header switch is the task history's (Month | Year | Trend): the same
- * place, the same control. `Calendar` is a month of spending — or of income,
- * by its own chips — as squares (`components/MoneyCalendar`), for the same
- * subsection, and its `Open this day` lands back on `Day` at the day tapped —
- * the day list is the one place a day's amounts are read in full, so the
- * calendar points at it rather than growing a second one.
- *
- * `Categories` is the hand-picked question: tick any categories, expense or
- * income, pick a period (the chart's presets or two days of your own) and read
- * what went out and came in, per category and amount by amount. Every rule is
- * `lib/moneyFilter.ts`; this draws it.
- *
- * The view and the filter are held ON THE ROUTE, like the day: a row of the
- * categories list opens the amount editor too, and coming back to the Day tab
- * with every tick reset would undo the question the user had just built. It
- * opens on `Day`, which is what the ⟲ has always opened.
+ * The view, the day and the filter are held ON THE ROUTE: a row opens the amount
+ * editor, a pushed route that replaces this screen, and coming back with every
+ * tick reset would undo the question the user had just built.
  */
 
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Pressable } from '../components/Pressable';
 import { StatusBar } from 'expo-status-bar';
 
+import { BubblePressable } from '../components/bubbles';
+import { SecondaryButton, TextButton } from '../components/buttons';
+import { DayPicker } from '../components/DayPicker';
 import { Icon } from '../components/Icon';
+import { MoneyCalendar } from '../components/MoneyCalendar';
+import { pressedStyle } from '../components/motion';
+import { Pressable } from '../components/Pressable';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SettingsFootRow } from '../components/SettingsFootRow';
-import { WrappedHistoryFoot } from '../components/WrappedEntry';
-import { InsightsDoor } from '../components/InsightsDoor';
-import type { WrappedPeriod } from '../lib/wrapped';
-import { TrendChart } from '../components/TrendChart';
-import { pressedStyle } from '../components/motion';
-import { MoneyCalendar } from '../components/MoneyCalendar';
-import { DayPicker } from '../components/DayPicker';
-import {
-  GlassCard,
-  Kicker,
-  Segmented,
-  SelectChip,
-  Separator,
-  TextButton,
-} from '../components/primitives';
+import { TrendChart, TrendLegend } from '../components/TrendChart';
+import { Card, Chip, ListRow, ProgressBar, SectionHeading, Segmented } from '../components/ui';
+import { useInsights } from '../hooks/useInsights';
+import { useMoneyScale } from '../hooks/useMoneyScale';
+import { useToday } from '../hooks/useToday';
+import { useLanguage, useT, type Translate } from '../hooks/useT';
+import { useWrapped } from '../hooks/useWrapped';
 import { formatLongDay, formatMonth, formatShortDay, shiftDay } from '../lib/days';
 import { tap } from '../lib/feedback';
-import {
-  categoryShares,
-  moneyBalanceSeries,
-  moneyTrendSeries,
-  summarizeMoneyTrend,
-} from '../lib/moneyTrends';
-import { TREND_RANGES, TREND_RANGE_LABELS, type TrendRange } from '../lib/trends';
 import {
   amountsOnDay,
   describeCount,
@@ -124,7 +109,6 @@ import {
 } from '../lib/money';
 import {
   defaultCustomPeriod,
-  FILTER_PERIOD_KINDS,
   filterableCategories,
   filterAmounts,
   isTicked,
@@ -133,19 +117,31 @@ import {
   toggleTicks,
   type CategoryFilter,
 } from '../lib/moneyFilter';
-import { useMoney } from '../state/moneyStore';
-import { moneyTone, palette } from '../theme/tokens';
+import {
+  axisLabel,
+  bucketWord,
+  dayHeading,
+  HISTORY_RANGE_SHORT,
+  HISTORY_RANGE_SPOKEN,
+  shortDay,
+} from '../lib/moneyHistoryChart';
+import {
+  categoryShares,
+  moneyBalanceSeries,
+  moneyTrendSeries,
+  summarizeMoneyTrend,
+} from '../lib/moneyTrends';
 import { noteFolds } from '../lib/noteFold';
+import { TREND_RANGES, type TrendRange } from '../lib/trends';
+import { lastMonth, wrappedEntry, yearlyWrappedOffer, type WrappedPeriod } from '../lib/wrapped';
+import { useMoney } from '../state/moneyStore';
 import { useSettings } from '../state/settingsStore';
-import { useMoneyScale } from '../hooks/useMoneyScale';
-import { useToday } from '../hooks/useToday';
-import { useLanguage, useT, type Translate } from '../hooks/useT';
-import { plural, t as translate, type Language } from '../lib/i18n';
+import { fonts, palette, touchMin, typeScale } from '../theme/tokens';
 import type { ID } from '../types/models';
 
 /*
- * A function rather than a constant, because the labels are translated: a
- * module-level array would be frozen in whichever language the app started in.
+ * Functions rather than constants, because the labels pass through `t()`: the
+ * one place every visible string goes, which a test can grep.
  */
 function directions(t: Translate) {
   return [
@@ -164,6 +160,23 @@ function views(t: Translate) {
   ];
 }
 
+function ranges(t: Translate) {
+  return TREND_RANGES.map((range) => ({ value: range, label: t(HISTORY_RANGE_SHORT[range]) }));
+}
+
+/** Money out is ink with a minus, money in the accent with a plus — see the header. */
+function signed(value: string, direction: Direction): string {
+  return direction === 'income' ? `+${value}` : `−${value}`;
+}
+
+const MUTED_LINE = {
+  fontFamily: fonts.ui,
+  fontSize: 13,
+  lineHeight: 18,
+  color: palette.inkMuted,
+  fontVariant: ['tabular-nums' as const],
+};
+
 export function MoneyHistoryScreen({
   account,
   day,
@@ -178,20 +191,17 @@ export function MoneyHistoryScreen({
   onOpenWrapped,
   onOpenInsights,
 }: {
-  /** The subsection the ⟲ was tapped in. Every line here is drawn from it alone. */
+  /** The account the history was opened for. Every line here is drawn from it alone. */
   account: MoneyAccount;
   /**
    * The day the money screen was anchored on. Not `today`: stepping back three
-   * days and then opening the history is a question about THOSE three days ago,
-   * and landing on today would be the screen forgetting where the user was.
+   * days and then opening the history is a question about THOSE three days ago.
    */
   day: string;
   /**
-   * The day list moved. HELD BY THE SHELL, on this screen's route, and not in a
-   * `useState` here: a row opens the amount editor, which is a pushed route, and
-   * a pushed route replaces this screen — so coming back re-mounted it and
-   * re-seeded the day from the ⟲. You stepped to Tuesday, fixed a typo in
-   * Tuesday's taxi, and landed back on the day you opened with.
+   * The day card moved. HELD BY THE SHELL, on this screen's route: a row opens
+   * the amount editor, which replaces this screen, so a `useState` here would
+   * re-seed the day from Finance on the way back.
    *
    * `view` moves the tab in the SAME route write: the calendar's `Open this day`
    * changes both, and two writes from one render would each start from the old
@@ -205,13 +215,13 @@ export function MoneyHistoryScreen({
   filter: CategoryFilter;
   onChangeFilter: (filter: CategoryFilter) => void;
   onBack: () => void;
-  /** A row of the day list, opened in the editor it was written in. */
+  /** A row of the day card, opened in the editor it was written in. */
   onOpenAmount: (amountId: ID) => void;
-  /** `Settings ›` at the foot: the finance settings (U24). */
+  /** `Finance settings ›` at the foot (U24). */
   onOpenSettings?: () => void;
-  /** X1: open a Wrapped. Absent = no Wrapped row at the foot. */
+  /** X1: open a Wrapped. Absent = no recap row at the foot. */
   onOpenWrapped?: (period: WrappedPeriod) => void;
-  /** X2: Insights, at the foot under Wrapped. */
+  /** X2: Insights, at the foot under the recap. */
   onOpenInsights?: () => void;
 }) {
   const t = useT();
@@ -221,27 +231,14 @@ export function MoneyHistoryScreen({
   const amounts = useMemo(() => inAccount(all, account.id), [all, account.id]);
   const currency = useSettings((s) => s.currencyCode);
   const scale = useMoneyScale();
-  /*
-   * Seeded from the setting, then the chips own it — the same rule the task
-   * history follows. A range that wrote itself back would make "what this opens
-   * on" and "what I am looking at" one fact, and then a glance at the year would
-   * silently change tomorrow.
-   */
   const opensOn = useSettings((s) => s.moneyTrendRange);
   const [range, setRange] = useState<TrendRange>(opensOn);
   const [direction, setDirection] = useState<Direction>(
     () => useSettings.getState().moneyDefaultDirection,
   );
-
-  /* State that turns at midnight: a clock read here only moved when something
-     else re-rendered, so the chart and the `Today` chip held yesterday. */
+  /* State that turns at midnight, so `Today` and the chart's right edge move too. */
   const today = useToday();
-  /*
-   * Which day the list below is reading — the route's (see `onChangeDay`), and
-   * never the chart's range: they answer different questions, and a day that
-   * moved when the range chips were touched would be the one control on this
-   * screen that did two things.
-   */
+
   const dayRows = useMemo(() => amountsOnDay(amounts, day), [amounts, day]);
   const dayTotals = useMemo(
     () =>
@@ -271,18 +268,45 @@ export function MoneyHistoryScreen({
     () => Object.fromEntries(categories.map((category) => [category.id, category])),
     [categories],
   );
+  const axisLabels = useMemo(() => series.map((point) => axisLabel(point.key)), [series]);
 
   const money = (value: number) => formatMoney(value, currency, scale);
+  const figure = (value: number) => formatValue(value, scale);
+  const perDay = bucketWord(range) === 'day';
+  const income = direction === 'income';
+  const areaLabel = income
+    ? perDay
+      ? t('Received per day')
+      : t('Received per month')
+    : perDay
+      ? t('Spent per day')
+      : t('Spent per month');
+  const summary = t(
+    income
+      ? perDay
+        ? '{total} received · {average} a day on average'
+        : '{total} received · {average} a month on average'
+      : perDay
+        ? '{total} spent · {average} a day on average'
+        : '{total} spent · {average} a month on average',
+    { total: figure(trend.total), average: figure(trend.average) },
+  );
+  const balanceEnd = balanceLine.length > 0 ? balanceLine[balanceLine.length - 1].value : null;
+  const chartLabel = [
+    `${areaLabel}. ${summary}.`,
+    trend.peak
+      ? t('Most on {label}, {value}.', { label: trend.peak.label, value: money(trend.peak.value) })
+      : '',
+    balanceEnd !== null ? t('Balance ends at {value}.', { value: money(balanceEnd) }) : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader
-        title={`${t('Finance history')} · ${account.name}`}
-        onBack={onBack}
-        bordered={false}
-      >
-        <View className="mt-md">
+      <ScreenHeader title={t('History')} subtitle={account.name} onBack={onBack}>
+        <View style={{ marginTop: 16 }}>
           <Segmented
             options={views(t)}
             value={view}
@@ -294,7 +318,7 @@ export function MoneyHistoryScreen({
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingTop: 16, paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
       >
         {view === 'calendar' ? (
@@ -323,197 +347,190 @@ export function MoneyHistoryScreen({
           />
         ) : (
           <>
-            <Kicker className="mx-lg mb-sm">{t('One day at a time')}</Kicker>
+            {/* THE CHART: which line, over what range, then the line. */}
+            <View style={{ gap: 12 }}>
+              <Segmented
+                size="compact"
+                options={directions(t)}
+                value={direction}
+                onChange={setDirection}
+                accessibilityLabel={t('Expenses or incomes')}
+              />
+              <Segmented
+                size="compact"
+                options={ranges(t)}
+                value={range}
+                onChange={setRange}
+                accessibilityLabel={`${t('Range')}: ${t(HISTORY_RANGE_SPOKEN[range])}`}
+              />
 
-            {/* THE DAY. Both directions, every category, and the note on its own line —
-            see the file header. The chevrons step ONE day, like the window picker
-            on the money screen, so where a tap lands is never a surprise; `Today`
-            is the way back from a walk into last month. */}
-            <View className="mx-lg flex-row items-center">
-              <Pressable
-                onPress={() => {
-                  tap();
-                  onChangeDay(shiftDay(day, -1));
-                }}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel={t('The day before')}
-                style={pressedStyle}
-                className="h-hit w-[32px] items-center justify-center"
-              >
-                <Icon name="chevron-left" size={20} color={palette.inkMuted} />
-              </Pressable>
-              <Text className="flex-1 text-center text-body font-medium tabular-nums text-ink">
-                {formatLongDay(day, lang)}
-              </Text>
-              <Pressable
-                onPress={() => {
-                  tap();
-                  onChangeDay(shiftDay(day, 1));
-                }}
-                hitSlop={12}
-                accessibilityRole="button"
-                accessibilityLabel={t('The day after')}
-                style={pressedStyle}
-                className="h-hit w-[32px] items-center justify-center"
-              >
-                <Icon name="chevron-right" size={20} color={palette.inkMuted} />
-              </Pressable>
+              {series.length >= 2 && trend.total > 0 ? (
+                <>
+                  <View style={{ marginTop: 4 }}>
+                    <TrendLegend areaLabel={areaLabel} lineLabel={t('Balance')} />
+                  </View>
+                  <TrendChart
+                    points={series}
+                    balance={balanceLine}
+                    axisLabels={axisLabels}
+                    accessibilityLabel={chartLabel}
+                  />
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={[MUTED_LINE, { fontSize: 15, lineHeight: 20 }]}
+                  >
+                    {summary}
+                  </Text>
+                </>
+              ) : (
+                <Card>
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={[typeScale.body, { color: palette.inkMuted }]}
+                  >
+                    {income
+                      ? t('No incomes in this range yet.')
+                      : t('No spending in this range yet.')}
+                  </Text>
+                </Card>
+              )}
             </View>
 
-            {dayRows.length > 0 ? (
-              <>
-                <GlassCard className="mx-lg mt-sm">
-                  {dayRows.map((row, index) => (
-                    <View key={row.id}>
-                      {index > 0 ? <Separator /> : null}
-                      <DayRow
-                        amount={row}
-                        category={namesById[row.categoryId] ?? null}
-                        currency={currency}
-                        onPress={() => onOpenAmount(row.id)}
-                      />
+            {/* WHERE IT WENT: the five biggest, each a share of the range. */}
+            {shares.length > 0 && trend.total > 0 ? (
+              <View style={{ marginTop: 28 }}>
+                <SectionHeading title={t('Top categories')} />
+                {shares.slice(0, 5).map((share, index, shown) => (
+                  <ListRow
+                    key={share.categoryId}
+                    glyph={namesById[share.categoryId]?.glyph ?? '•'}
+                    title={namesById[share.categoryId]?.name ?? t('Archived')}
+                    value={figure(share.value)}
+                    divider={index < shown.length - 1}
+                    accessibilityLabel={`${namesById[share.categoryId]?.name ?? t('Archived')}, ${money(share.value)}, ${share.percent}%`}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <ProgressBar fraction={share.percent / 100} />
+                      </View>
+                      <Text
+                        maxFontSizeMultiplier={1.3}
+                        style={[
+                          MUTED_LINE,
+                          { fontFamily: fonts.num, minWidth: 34, textAlign: 'right' },
+                        ]}
+                      >
+                        {`${share.percent}%`}
+                      </Text>
                     </View>
-                  ))}
-                </GlassCard>
-                <Text className="mx-lg mt-sm text-label tabular-nums text-ink-faint">
-                  {t('Spent {spent} · received {received}', {
-                    spent: money(dayTotals.spent),
-                    received: money(dayTotals.received),
-                  })}
-                </Text>
-              </>
-            ) : (
-              <Text className="mx-lg mt-sm text-label text-ink-faint">
-                {t(
-                  'Nothing recorded on this day. A whole-month amount is on no day at all, so it is not here either.',
-                )}
-              </Text>
-            )}
-
-            {day !== today ? (
-              <View className="mx-lg">
-                <TextButton
-                  label={t('Today')}
-                  onPress={() => {
-                    tap();
-                    onChangeDay(today);
-                  }}
-                />
+                  </ListRow>
+                ))}
               </View>
             ) : null}
 
-            <Kicker className="mx-lg mb-sm mt-xxl">
-              {direction === 'expense' ? t('Expenses over time') : t('Incomes over time')}
-            </Kicker>
-            <View className="mx-lg flex-row flex-wrap">
-              {directions(t).map((option) => (
-                <SelectChip
-                  key={option.value}
-                  label={option.label}
-                  selected={option.value === direction}
-                  onPress={() => {
-                    tap();
-                    setDirection(option.value);
-                  }}
-                />
-              ))}
-            </View>
-            <View className="mx-lg flex-row flex-wrap">
-              {TREND_RANGES.map((option) => (
-                <SelectChip
-                  key={option}
-                  label={t(TREND_RANGE_LABELS[option])}
-                  selected={option === range}
-                  onPress={() => {
-                    tap();
-                    setRange(option);
-                  }}
-                />
-              ))}
-            </View>
-
-            {/* A range with nothing in it is not a flat line at zero — it is a range
-            with nothing in it, and the card says so. Every bucket is present by
-            then (`lib/moneyTrends.ts` plots quiet days rather than skipping them),
-            so the length alone would always be enough to draw. */}
-            {series.length >= 2 && trend.total > 0 ? (
-              <>
-                <View className="mx-lg mt-md">
-                  <TrendChart points={series} formatValue={(value) => formatValue(value, scale)} />
-                </View>
-                <Text className="mx-lg mt-sm text-label tabular-nums text-ink-faint">
-                  {t('{total} over {count} {buckets} · about {average} each', {
-                    total: money(trend.total),
-                    count: trend.buckets,
-                    buckets: bucketNoun(range, trend.buckets, lang),
-                    average: money(trend.average),
+            {/* THE DAY. Both directions, every category, and the note on its own
+            line. The steps move ONE day and say which; `Today` is the way back
+            from a walk into last month. */}
+            <View style={{ marginTop: 28 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text
+                  accessibilityRole="header"
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={[typeScale.h2, { color: palette.ink, flex: 1 }]}
+                >
+                  {dayHeading(day, today)}
+                </Text>
+                <StepButton
+                  label={shortDay(shiftDay(day, -1))}
+                  side="back"
+                  accessibilityLabel={t('The day before, {day}', {
+                    day: formatLongDay(shiftDay(day, -1), lang),
                   })}
-                  {trend.peak
-                    ? ` · ${t('most on {label}, {value}', {
-                        label: trend.peak.label,
-                        value: money(trend.peak.value),
-                      })}`
+                  onPress={() => onChangeDay(shiftDay(day, -1))}
+                />
+                <StepButton
+                  label={shortDay(shiftDay(day, 1))}
+                  side="forward"
+                  accessibilityLabel={t('The day after, {day}', {
+                    day: formatLongDay(shiftDay(day, 1), lang),
+                  })}
+                  onPress={() => onChangeDay(shiftDay(day, 1))}
+                />
+              </View>
+
+              {dayRows.length > 0 ? (
+                <Card style={{ marginTop: 6, paddingVertical: 4 }}>
+                  {dayRows.map((row, index) => (
+                    <DayRow
+                      key={row.id}
+                      amount={row}
+                      category={namesById[row.categoryId] ?? null}
+                      currency={currency}
+                      divider={index < dayRows.length - 1}
+                      onPress={() => onOpenAmount(row.id)}
+                    />
+                  ))}
+                </Card>
+              ) : (
+                <Card style={{ marginTop: 6 }}>
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={[typeScale.body, { color: palette.inkMuted }]}
+                  >
+                    {t('Nothing recorded on this day.')}
+                  </Text>
+                </Card>
+              )}
+
+              <View
+                style={{
+                  marginTop: 8,
+                  minHeight: touchMin,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                }}
+              >
+                <Text
+                  maxFontSizeMultiplier={1.3}
+                  style={[MUTED_LINE, { flex: 1, color: palette.inkFaint }]}
+                >
+                  {dayRows.length > 0
+                    ? t('Spent {spent} · received {received}', {
+                        spent: figure(dayTotals.spent),
+                        received: figure(dayTotals.received),
+                      })
                     : ''}
                 </Text>
-
-                <Kicker className="mx-lg mb-sm mt-xl">{t('Balance over the same range')}</Kicker>
-                <View className="mx-lg">
-                  <TrendChart
-                    points={balanceLine}
-                    formatValue={(value) => formatValue(value, scale)}
+                {day !== today ? (
+                  <SecondaryButton
+                    label={t('Today')}
+                    accessibilityLabel={t('Go to today')}
+                    onPress={() => {
+                      tap();
+                      onChangeDay(today);
+                    }}
                   />
-                </View>
-                <Text className="mx-lg mt-sm text-label text-ink-faint">
-                  {t(
-                    'Incomes less expenses, running. It starts from what you already had, so the left edge is where the range opened rather than zero.',
-                  )}
-                </Text>
-
-                {shares.length > 0 ? (
-                  <>
-                    <Kicker className="mx-lg mb-sm mt-xl">{t('Where it went')}</Kicker>
-                    <GlassCard className="mx-lg">
-                      {shares.slice(0, 5).map((share, index) => (
-                        <View key={share.categoryId}>
-                          {index > 0 ? <Separator /> : null}
-                          <ShareRow
-                            glyph={namesById[share.categoryId]?.glyph ?? '•'}
-                            name={namesById[share.categoryId]?.name ?? t('Archived')}
-                            value={share.value}
-                            percent={share.percent}
-                            currency={currency}
-                          />
-                        </View>
-                      ))}
-                    </GlassCard>
-                  </>
                 ) : null}
-              </>
-            ) : (
-              <GlassCard className="mx-lg mt-md p-lg">
-                <Kicker>{t('Not enough yet')}</Kicker>
-                <Text className="mt-sm text-body text-ink-muted">
-                  {t('Nothing recorded in this range. Put something in and the line draws itself.')}
-                </Text>
-              </GlassCard>
-            )}
-
-            <Text className="mx-lg mt-md text-label text-ink-faint">
-              {t(
-                'Up to three months the line is one point a day; past that it is one a month. A whole-month amount has no day to sit on, so it only appears once the buckets are months.',
-              )}
-            </Text>
+              </View>
+            </View>
           </>
         )}
 
-        {/* U24: the section's settings, where you notice one is wrong. */}
-        {/* X1: last month's Wrapped, at any time (and the year's, in its window). */}
-        {onOpenWrapped ? <WrappedHistoryFoot onOpen={onOpenWrapped} /> : null}
-        {/* X2: patterns across the three logs, under the look back. */}
-        {onOpenInsights ? <InsightsDoor onPress={onOpenInsights} /> : null}
-        {onOpenSettings ? (
-          <SettingsFootRow sectionLabel={t('Finance settings')} onPress={onOpenSettings} />
+        {/* The doors out: the recap, the patterns, the settings. Last, and quiet. */}
+        {onOpenWrapped || onOpenInsights || onOpenSettings ? (
+          <View style={{ marginTop: 24, borderTopWidth: 1, borderTopColor: palette.hairline }}>
+            {onOpenWrapped ? <RecapRows onOpen={onOpenWrapped} /> : null}
+            {onOpenInsights ? <InsightsRow onPress={onOpenInsights} /> : null}
+            {onOpenSettings ? (
+              <SettingsFootRow
+                sectionLabel={t('Finance settings')}
+                onPress={onOpenSettings}
+                divider={false}
+              />
+            ) : null}
+          </View>
         ) : null}
       </ScrollView>
     </View>
@@ -522,62 +539,144 @@ export function MoneyHistoryScreen({
 
 /* ------------------------------------------------------------------ */
 
-function bucketNoun(range: TrendRange, count: number, lang: Language): string {
-  /*
-   * Spelled out rather than pluralised by appending an `s`, which is what this
-   * did and which is wrong in the language this app now ships in: Russian has
-   * three forms of a counted noun and none of them is the singular with a letter
-   * on the end. `few` is the Russian-only form, so it is the Russian word.
-   */
-  const forms =
-    range === 'year' || range === 'all'
-      ? { one: translate('month', lang), few: 'месяца', many: translate('months', lang) }
-      : { one: translate('day', lang), few: 'дня', many: translate('days', lang) };
-  return plural(count, lang, forms);
+/**
+ * `‹ 15 Dec` / `17 Dec ›` — a step that says where it lands, 44 tall. The date
+ * IS the label: a bare chevron was the one unlabelled control left on the page.
+ */
+function StepButton({
+  label,
+  side,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  side: 'back' | 'forward';
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  const back = side === 'back';
+  return (
+    <BubblePressable
+      onPress={onPress}
+      radius="pill"
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={(state) => [
+        pressedStyle(state),
+        {
+          height: touchMin,
+          paddingLeft: back ? 6 : 10,
+          paddingRight: back ? 10 : 6,
+          marginRight: back ? 0 : -8,
+          borderRadius: 9999,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 2,
+        },
+      ]}
+    >
+      {back ? <Icon name="chevron-left" size={16} color={palette.inkSoft} /> : null}
+      <Text
+        maxFontSizeMultiplier={1.2}
+        style={{
+          fontFamily: fonts.uiMedium,
+          fontSize: 14,
+          lineHeight: 18,
+          color: palette.inkSoft,
+          fontVariant: ['tabular-nums'],
+        }}
+      >
+        {label}
+      </Text>
+      {back ? null : <Icon name="chevron-right" size={16} color={palette.inkSoft} />}
+    </BubblePressable>
+  );
 }
 
 /**
- * ONE AMOUNT, ON THE DAY IT WAS RECORDED — the glyph, the category, and the NOTE.
+ * Last month's recap at any time, and the year's in its window — one row each,
+ * and none for a period with nothing in it (`useWrapped` is null then), so the
+ * row never opens an empty story.
+ */
+function RecapRows({ onOpen }: { onOpen: (period: WrappedPeriod) => void }) {
+  const today = useToday();
+  const year = yearlyWrappedOffer(today);
+  return (
+    <>
+      <RecapRow period={lastMonth(today)} onOpen={onOpen} />
+      {year ? <RecapRow period={year} onOpen={onOpen} /> : null}
+    </>
+  );
+}
+
+function RecapRow({
+  period,
+  onOpen,
+}: {
+  period: WrappedPeriod;
+  onOpen: (period: WrappedPeriod) => void;
+}) {
+  const t = useT();
+  const lang = useLanguage();
+  const view = useWrapped(period);
+  if (!view) return null;
+  const { title, detail } = wrappedEntry(period, view.cards.length, lang);
+  return (
+    <ListRow
+      icon="calendar"
+      color={palette.acc}
+      title={period.kind === 'year' ? t('Yearly recap') : t('Monthly recap')}
+      subtitle={`${title} · ${detail}`}
+      onPress={() => onOpen(period)}
+    />
+  );
+}
+
+/** `Insights · 2 found` — the count is `useInsights`' own, so it never over-promises. */
+function InsightsRow({ onPress }: { onPress: () => void }) {
+  const t = useT();
+  const found = useInsights().length;
+  return (
+    <ListRow
+      icon="sparkle"
+      color={palette.acc}
+      title={t('Insights')}
+      value={found > 0 ? t('{n} found', { n: found }) : t('None yet')}
+      valueTone="muted"
+      onPress={onPress}
+    />
+  );
+}
+
+/**
+ * ONE AMOUNT — the glyph, the category, the signed amount, and the NOTE.
  *
- * The note is why this row exists. It was written at the till, it is the only
- * record of what the 2,600 actually was, and until now the single screen that
- * showed it was one category's own list in one window — so reading back a
- * Tuesday meant opening eight categories and reassembling it by hand.
+ * The note is why this row exists: it was written at the till and is the only
+ * record of what the 2,600 was. So it is a LINE OF ITS OWN, one line while
+ * folded; a note one line cannot hold (`lib/noteFold.ts`) gets a `More` that
+ * unfolds it IN PLACE. In place, not in the editor: reading what it was is not
+ * the same intent as correcting it, and the row's own tap still opens the
+ * editor. 3.0's fold was a bare ⌄; it is a word now, like every other control.
  *
- * So the note is a LINE OF ITS OWN and not a tail on the meta line: it is a
- * sentence a person wrote, and truncating it to fit beside a date would hide
- * exactly the half that says why. ONE line of it while folded, because the note
- * field takes line breaks now and a ten-line list would turn one row into a
- * screen; a note that one line cannot hold (`lib/noteFold.ts`) wears a ⌄ that
- * unfolds the whole of it IN PLACE. In place, not in the editor: reading what
- * the 2,600 was is not the same intent as correcting it, and the row's own tap
- * still opens the editor.
- *
- * The amount is GREEN in and RED out (`moneyTone`), with the `+` kept on an
- * income so the direction survives a colour-blind reading. A transfer's two
- * halves stay ink: moving money between pockets is neither.
- *
- * A row with no note says `no note` in `ink-faint` rather than collapsing. An
- * amount nobody explained is a fact about that amount, and a list whose rows
- * changed height depending on it would be harder to scan than one that does not.
+ * A row with no note says `no note` rather than collapsing: an amount nobody
+ * explained is a fact about that amount, and rows that change height on it are
+ * harder to scan.
  */
 function DayRow({
   amount,
   category,
   currency,
   dated = false,
+  divider,
   onPress,
 }: {
   amount: Amount;
   /** Null once the category has been archived — the amount outlives it. */
   category: MoneyCategory | null;
-  /** Passed down rather than read here: the lib formats, the screen decides. */
   currency: string;
-  /**
-   * Print the amount's day (or its month) above the note. The day list does not
-   * need it — every row is that day — but the categories list spans weeks.
-   */
+  /** Print the amount's day (or month) under the name — for lists that span weeks. */
   dated?: boolean;
+  divider: boolean;
   onPress: () => void;
 }) {
   const t = useT();
@@ -588,117 +687,66 @@ function DayRow({
   const folds = noteFolds(note);
   const name = category?.name ?? t('Archived');
   const income = amount.direction === 'income';
-  /* A transfer's half is money moved between your own pockets, not earned or
-     spent, so it stays ink rather than wearing the green or the red. */
+  /* A transfer's half is money moved between your own pockets: ink, both ways. */
   const moved = amount.transferId !== undefined;
+  const value = signed(formatMoney(amount.value, currency, scale), amount.direction);
+  const when = dated
+    ? amount.when.kind === 'day'
+      ? formatShortDay(amount.when.date, lang)
+      : `${formatMonth(amount.when.year, amount.when.month, lang)} · ${t('whole month')}`
+    : null;
   return (
-    <Pressable
+    <ListRow
+      glyph={category?.glyph ?? '•'}
+      title={name}
+      value={value}
+      valueTone={income && !moved ? 'accent' : 'default'}
+      divider={divider}
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${name}. ${income ? t('Income') : t('Expense')} ${formatMoney(amount.value, currency, scale)}. ${note === '' ? t('no note') : note}`}
-      style={pressedStyle}
-      className="justify-center px-lg py-md"
+      accessibilityLabel={`${name}. ${income ? t('Income') : t('Expense')} ${formatMoney(amount.value, currency, scale)}. ${when ? `${when}. ` : ''}${note === '' ? t('no note') : note}`}
     >
-      <View className="flex-row items-center">
-        <Text className="mr-sm text-label">{category?.glyph ?? '•'}</Text>
-        <Text numberOfLines={1} className="flex-1 text-body text-ink">
-          {name}
-        </Text>
-        <Text
-          className="ml-md text-body font-semibold tabular-nums"
-          style={{ color: moved ? palette.ink : income ? moneyTone.income : moneyTone.expense }}
-        >
-          {income ? '+' : '−'}
-          {formatMoney(amount.value, currency, scale)}
-        </Text>
-        <Icon name="chevron-right" size={16} color={palette.inkFaint} />
-      </View>
-      {dated ? (
-        <Text className="ml-[22px] mt-[2px] text-label tabular-nums text-ink-faint">
-          {amount.when.kind === 'day'
-            ? formatShortDay(amount.when.date, lang)
-            : `${formatMonth(amount.when.year, amount.when.month, lang)} · ${t('whole month')}`}
-        </Text>
-      ) : null}
-      <View className="ml-[22px] mt-[2px] flex-row items-start">
-        <Text
-          numberOfLines={open ? undefined : 1}
-          className={`flex-1 text-label ${note === '' ? 'text-ink-faint' : 'text-ink-muted'}`}
-        >
-          {note === '' ? t('no note') : note}
-        </Text>
-        {folds ? (
-          <Pressable
-            onPress={() => {
-              tap();
-              setOpen((was) => !was);
-            }}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            accessibilityLabel={open ? t('Show less of the note') : t('Show the whole note')}
-            style={pressedStyle}
-            className="ml-sm h-[24px] w-[32px] items-center justify-center rounded-pill bg-surface-alt"
-          >
-            <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
-              <Icon name="chevron-down" size={14} color={palette.inkMuted} />
-            </View>
-          </Pressable>
+      <View style={{ gap: 2 }}>
+        {when ? (
+          <Text maxFontSizeMultiplier={1.3} style={[MUTED_LINE, { color: palette.inkFaint }]}>
+            {when}
+          </Text>
         ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+          <Text
+            numberOfLines={open ? undefined : 1}
+            maxFontSizeMultiplier={1.3}
+            style={[MUTED_LINE, { flex: 1 }, note === '' ? { color: palette.inkFaint } : null]}
+          >
+            {note === '' ? t('no note') : note}
+          </Text>
+          {folds ? (
+            <Pressable
+              onPress={() => {
+                tap();
+                setOpen((was) => !was);
+              }}
+              hitSlop={{ top: 13, bottom: 13, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityLabel={open ? t('Show less of the note') : t('Show the whole note')}
+              style={pressedStyle}
+            >
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{
+                  fontFamily: fonts.uiMedium,
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: palette.acc,
+                }}
+              >
+                {open ? t('Less') : t('More')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       </View>
-    </Pressable>
-  );
-}
-
-/**
- * WHERE IT WENT — the five categories with the most in them, each with a bar.
- *
- * The bar is the share of the range's total, so the five read as a division of
- * one thing rather than as five unrelated totals. Five and not all of them:
- * a list long enough to need scrolling stops being a shape.
- */
-function ShareRow({
-  glyph,
-  name,
-  value,
-  percent,
-  currency,
-}: {
-  glyph: string;
-  name: string;
-  value: number;
-  percent: number;
-  /** Passed down rather than read here: the lib formats, the screen decides. */
-  currency: string;
-}) {
-  const scale = useMoneyScale();
-  return (
-    <View className="h-row-lg justify-center px-lg">
-      <View className="flex-row items-center">
-        <Text className="mr-sm text-label">{glyph}</Text>
-        <Text numberOfLines={1} className="flex-1 text-body text-ink">
-          {name}
-        </Text>
-        <Text className="ml-md text-body tabular-nums text-green-bright">
-          {formatMoney(value, currency, scale)}
-        </Text>
-        <Text className="ml-sm w-[40px] text-right text-label tabular-nums text-ink-faint">
-          {percent}%
-        </Text>
-      </View>
-      <View className="mt-sm h-[4px] overflow-hidden rounded-pill bg-green-dim">
-        <View
-          className="h-[4px] rounded-pill bg-green-bright"
-          style={{
-            width: `${percent}%`,
-            // The bar is the one place a share is a length rather than a number,
-            // so it gets the glow: at 4px, a lit bar is legible where a flat one
-            // is a hairline in the same colour as the track. Five of these in a
-            // card, so it is the repeating value — see `theme/tokens.ts`.
-          }}
-        />
-      </View>
-    </View>
+    </ListRow>
   );
 }
 
@@ -706,16 +754,16 @@ function ShareRow({
 const LIST_PAGE = 100;
 
 /**
- * THE CATEGORIES VIEW — tick categories, pick a period, read the result.
+ * THE CATEGORIES VIEW — pick a period, tick categories, read the result.
  *
- * Top to bottom in the order the question is asked: WHEN (the chart's chips and
- * `Custom`), WHICH (a checkbox per category, expenses and incomes in two groups,
- * each group's header ticking or unticking all of it), then the ANSWER — out
- * and in apart, a line per category, and every amount, newest first, opening in
- * the editor like the day list's rows.
+ * Top to bottom in the order the question is asked: WHEN (the chart's five
+ * ranges, or `Custom dates`), WHICH (a checkbox per category, expenses and
+ * incomes in two cards, each card's first row ticking all of it), then the
+ * ANSWER — out and in, a row per category, and every amount, newest first,
+ * opening in the editor like the day card's rows.
  *
- * The list draws a hundred at a time: `All time` with everything ticked is the
- * whole log, and a ScrollView of thousands of rows is a frozen screen.
+ * The list draws a hundred at a time: `All` with everything ticked is the whole
+ * log, and a ScrollView of thousands of rows is a frozen screen.
  */
 function CategoriesView({
   amounts,
@@ -726,7 +774,7 @@ function CategoriesView({
   onChangeFilter,
   onOpenAmount,
 }: {
-  /** This subsection's amounts — the lib does not filter by account. */
+  /** This account's amounts — the lib does not filter by account. */
   amounts: readonly Amount[];
   categories: readonly MoneyCategory[];
   currency: string;
@@ -767,66 +815,60 @@ function CategoriesView({
     setShown(LIST_PAGE);
     onChangeFilter({ ...filter, selected: toggleTicks(filter.selected, ids, every) });
   };
-  const periodKind = filter.period.kind === 'custom' ? 'custom' : filter.period.range;
+  const custom = filter.period.kind === 'custom';
+  /* A value outside the five leaves the track with no thumb: `Custom dates` is lit instead. */
+  const rangeValue: TrendRange | 'custom' =
+    filter.period.kind === 'custom' ? 'custom' : filter.period.range;
 
   return (
     <>
-      <Kicker className="mx-lg mb-sm">{t('Period')}</Kicker>
-      <View className="mx-lg flex-row flex-wrap">
-        {FILTER_PERIOD_KINDS.map((option) => (
-          <SelectChip
-            key={option}
-            label={option === 'custom' ? t('Custom') : t(TREND_RANGE_LABELS[option])}
-            selected={option === periodKind}
-            onPress={() => {
-              tap();
-              setShown(LIST_PAGE);
-              setEditing(null);
-              onChangeFilter({
-                ...filter,
-                period:
-                  option === 'custom'
-                    ? filter.period.kind === 'custom'
-                      ? filter.period
-                      : defaultCustomPeriod(today)
-                    : { kind: 'range', range: option },
-              });
-            }}
-          />
-        ))}
+      <SectionHeading title={t('Period')} />
+      <Segmented<TrendRange | 'custom'>
+        size="compact"
+        options={ranges(t)}
+        value={rangeValue}
+        onChange={(option) => {
+          setShown(LIST_PAGE);
+          setEditing(null);
+          if (option !== 'custom')
+            onChangeFilter({ ...filter, period: { kind: 'range', range: option } });
+        }}
+        accessibilityLabel={t('Period')}
+      />
+      <View style={{ marginTop: 10, flexDirection: 'row' }}>
+        <Chip
+          label={t('Custom dates')}
+          icon="calendar"
+          selected={custom}
+          onPress={() => {
+            setShown(LIST_PAGE);
+            setEditing(null);
+            if (!custom) onChangeFilter({ ...filter, period: defaultCustomPeriod(today) });
+          }}
+        />
       </View>
 
       {filter.period.kind === 'custom' ? (
-        <GlassCard className="mx-lg mt-xs">
+        <Card style={{ marginTop: 10, paddingVertical: 4 }}>
           {(['from', 'to'] as const).map((end, index) => {
             const period = filter.period as { kind: 'custom'; from: string; to: string };
             const value = period[end];
+            const label = end === 'from' ? t('Starts') : t('Ends');
             return (
               <View key={end}>
-                {index > 0 ? <Separator /> : null}
-                <Pressable
+                <ListRow
+                  title={label}
+                  value={formatLongDay(value, lang)}
+                  divider={index === 0 || editing === end}
+                  accessibilityLabel={`${label} ${formatLongDay(value, lang)}`}
+                  accessibilityHint={t('Opens a calendar to change it')}
                   onPress={() => {
                     tap();
                     setEditing((was) => (was === end ? null : end));
                   }}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: editing === end }}
-                  accessibilityLabel={`${end === 'from' ? t('Starts') : t('Ends')} ${formatLongDay(value, lang)}`}
-                  style={pressedStyle}
-                  className="h-row-lg flex-row items-center px-lg"
-                >
-                  <Text className="w-[56px] text-label text-ink-muted">
-                    {end === 'from' ? t('Starts') : t('Ends')}
-                  </Text>
-                  <Text className="flex-1 text-body font-medium tabular-nums text-ink">
-                    {formatLongDay(value, lang)}
-                  </Text>
-                  <View style={{ transform: [{ rotate: editing === end ? '180deg' : '0deg' }] }}>
-                    <Icon name="chevron-down" size={16} color={palette.inkMuted} />
-                  </View>
-                </Pressable>
+                />
                 {editing === end ? (
-                  <View className="px-md pb-md">
+                  <View style={{ paddingVertical: 8 }}>
                     <DayPicker
                       value={value}
                       onChange={(picked) => {
@@ -840,164 +882,165 @@ function CategoriesView({
               </View>
             );
           })}
-        </GlassCard>
+        </Card>
       ) : null}
 
-      <Kicker className="mx-lg mb-sm mt-xl">{t('Categories')}</Kicker>
+      <SectionHeading title={t('Categories')} style={{ marginTop: 28 }} />
       {(['expense', 'income'] as const).map((direction) => {
         const group = groups[direction];
         if (group.length === 0) return null;
         const ids = group.map((category) => category.id);
         const on = ids.filter((id) => isTicked(filter.selected, id)).length;
-        const label = direction === 'expense' ? t('Expenses') : t('Incomes');
+        const label = direction === 'expense' ? t('All expenses') : t('All incomes');
         return (
-          <GlassCard key={direction} className="mx-lg mb-md">
+          <Card key={direction} style={{ marginBottom: 12, paddingVertical: 4 }}>
             <CheckRow
               label={label}
               state={on === ids.length ? 'on' : on === 0 ? 'off' : 'some'}
               strong
-              trailing={`${on}/${ids.length}`}
+              trailing={t('{on} of {all}', { on, all: ids.length })}
               onPress={() => toggle(ids)}
             />
-            {group.map((category) => (
-              <View key={category.id}>
-                <Separator />
-                <CheckRow
-                  label={`${category.glyph} ${category.name}${
-                    category.archivedAt !== null ? ` · ${t('Archived')}` : ''
-                  }`}
-                  state={isTicked(filter.selected, category.id) ? 'on' : 'off'}
-                  onPress={() => toggle([category.id])}
-                />
-              </View>
+            {group.map((category, index) => (
+              <CheckRow
+                key={category.id}
+                glyph={category.glyph}
+                label={`${category.name}${category.archivedAt !== null ? ` · ${t('Archived')}` : ''}`}
+                state={isTicked(filter.selected, category.id) ? 'on' : 'off'}
+                divider={index < group.length - 1}
+                onPress={() => toggle([category.id])}
+              />
             ))}
-          </GlassCard>
+          </Card>
         );
       })}
 
-      <Kicker className="mx-lg mb-sm mt-lg">
-        {from === to
-          ? formatLongDay(from, lang)
-          : `${formatLongDay(from, lang)} – ${formatLongDay(to, lang)}`}
-      </Kicker>
+      <SectionHeading
+        title={
+          from === to
+            ? formatLongDay(from, lang)
+            : `${formatShortDay(from, lang)} – ${formatLongDay(to, lang)}`
+        }
+        style={{ marginTop: 16 }}
+      />
       {nothingTicked ? (
-        <Text className="mx-lg text-label text-ink-faint">
+        <Text maxFontSizeMultiplier={1.3} style={MUTED_LINE}>
           {t('Tick at least one category to see its amounts.')}
         </Text>
       ) : rows.length === 0 ? (
-        <Text className="mx-lg text-label text-ink-faint">
+        <Text maxFontSizeMultiplier={1.3} style={MUTED_LINE}>
           {t('Nothing in the ticked categories over this period.')}
         </Text>
       ) : (
         <>
-          <GlassCard className="mx-lg flex-row px-lg py-md">
-            <View className="flex-1">
-              <Kicker>{t('Spent')}</Kicker>
-              <Text
-                className="mt-xs text-title font-semibold tabular-nums"
-                style={{ color: moneyTone.expense }}
-              >
-                {money(summary.spent)}
-              </Text>
-            </View>
-            <View className="flex-1">
-              <Kicker>{t('Received')}</Kicker>
-              <Text
-                className="mt-xs text-title font-semibold tabular-nums"
-                style={{ color: moneyTone.income }}
-              >
-                {money(summary.received)}
-              </Text>
-            </View>
-          </GlassCard>
+          <Card style={{ flexDirection: 'row', gap: 12 }}>
+            <Total label={t('Spent')} value={signed(money(summary.spent), 'expense')} />
+            <Total label={t('Received')} value={signed(money(summary.received), 'income')} accent />
+          </Card>
 
-          <Kicker className="mx-lg mb-sm mt-xl">{t('By category')}</Kicker>
-          <GlassCard className="mx-lg">
-            {summary.byCategory.map((line, index) => {
-              const category = byId.get(line.categoryId);
-              const income = line.direction === 'income';
-              return (
-                <View key={line.categoryId}>
-                  {index > 0 ? <Separator /> : null}
-                  <View className="h-row-lg flex-row items-center px-lg">
-                    <Text className="mr-sm text-label">{category?.glyph ?? '•'}</Text>
-                    <View className="flex-1">
-                      <Text numberOfLines={1} className="text-body text-ink">
-                        {category?.name ?? t('Archived')}
-                      </Text>
-                      <Text className="text-label tabular-nums text-ink-faint">
-                        {describeCount(line.count, lang)}
-                      </Text>
-                    </View>
-                    <Text
-                      className="ml-md text-body font-semibold tabular-nums"
-                      style={{ color: income ? moneyTone.income : moneyTone.expense }}
-                    >
-                      {income ? '+' : '−'}
-                      {money(line.total)}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-          </GlassCard>
-
-          <Kicker className="mx-lg mb-sm mt-xl">{describeCount(rows.length, lang)}</Kicker>
-          <GlassCard className="mx-lg">
-            {rows.slice(0, shown).map((row, index) => (
-              <View key={row.id}>
-                {index > 0 ? <Separator /> : null}
-                <DayRow
-                  amount={row}
-                  category={byId.get(row.categoryId) ?? null}
-                  currency={currency}
-                  dated
-                  onPress={() => onOpenAmount(row.id)}
-                />
-              </View>
-            ))}
-          </GlassCard>
-          {rows.length > shown ? (
-            <View className="mx-lg">
-              <TextButton
-                label={t('Show {n} more', { n: Math.min(LIST_PAGE, rows.length - shown) })}
-                onPress={() => {
-                  tap();
-                  setShown((was) => was + LIST_PAGE);
-                }}
+          <SectionHeading title={t('By category')} style={{ marginTop: 28 }} />
+          {summary.byCategory.map((line, index) => {
+            const category = byId.get(line.categoryId);
+            return (
+              <ListRow
+                key={line.categoryId}
+                glyph={category?.glyph ?? '•'}
+                title={category?.name ?? t('Archived')}
+                subtitle={describeCount(line.count, lang)}
+                value={signed(money(line.total), line.direction)}
+                valueTone={line.direction === 'income' ? 'accent' : 'default'}
+                divider={index < summary.byCategory.length - 1}
               />
-            </View>
+            );
+          })}
+
+          <SectionHeading title={describeCount(rows.length, lang)} style={{ marginTop: 28 }} />
+          <Card style={{ paddingVertical: 4 }}>
+            {rows.slice(0, shown).map((row, index, list) => (
+              <DayRow
+                key={row.id}
+                amount={row}
+                category={byId.get(row.categoryId) ?? null}
+                currency={currency}
+                dated
+                divider={index < list.length - 1}
+                onPress={() => onOpenAmount(row.id)}
+              />
+            ))}
+          </Card>
+          {rows.length > shown ? (
+            <TextButton
+              label={t('Show {n} more', { n: Math.min(LIST_PAGE, rows.length - shown) })}
+              onPress={() => {
+                tap();
+                setShown((was) => was + LIST_PAGE);
+              }}
+            />
           ) : null}
         </>
       )}
 
-      <Text className="mx-lg mt-md text-label text-ink-faint">
-        {t(
-          'Transfers between your accounts are neither spending nor income, so they are not here. A whole-month amount counts only when the period covers its whole month.',
-        )}
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={[MUTED_LINE, { marginTop: 12, color: palette.inkFaint }]}
+      >
+        {t('Transfers between your accounts are not counted here.')}
       </Text>
     </>
   );
 }
 
+/** One half of the Spent | Received card: a small label over a signed figure. */
+function Total({
+  label,
+  value,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Text maxFontSizeMultiplier={1.3} style={MUTED_LINE}>
+        {label}
+      </Text>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={1.2}
+        style={[typeScale.amount, { marginTop: 2, color: accent ? palette.acc : palette.ink }]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 /**
- * One checkbox row: the box, then the label. `some` is a group header with part
- * of its group ticked — a bar in the box, the mail-client convention — and a
- * tap on it ticks the rest (`toggleTicks`).
+ * One checkbox row: the box, the glyph, the name. `some` is a card's first row
+ * with part of its group ticked — a bar in the box, the mail-client convention —
+ * and a tap on it ticks the rest (`toggleTicks`). Checked is FILLED, the same
+ * rule as a chosen chip: a state that colour alone carried would vanish on a
+ * theme whose accent is close to grey.
  */
 function CheckRow({
   label,
+  glyph,
   state,
   strong = false,
   trailing,
+  divider = true,
   onPress,
 }: {
   label: string;
+  glyph?: string;
   state: 'on' | 'off' | 'some';
-  /** A group header: the label in semibold. */
+  /** A card's "All …" row: the label in semibold. */
   strong?: boolean;
-  /** Faint text at the right edge — the header's `3/7`. */
+  /** Muted text at the right edge — the header's `3 of 7`. */
   trailing?: string;
+  divider?: boolean;
   onPress: () => void;
 }) {
   const filled = state !== 'off';
@@ -1008,31 +1051,54 @@ function CheckRow({
       accessibilityState={{ checked: state === 'some' ? 'mixed' : state === 'on' }}
       accessibilityLabel={label}
       style={pressedStyle}
-      className="min-h-[48px] flex-row items-center px-lg"
     >
       <View
         style={{
-          width: 22,
-          height: 22,
-          borderRadius: 7,
-          borderWidth: 1.5,
-          borderColor: filled ? palette.c2 : palette.inkFaint,
-          backgroundColor: filled ? palette.c2 : 'transparent',
+          minHeight: 48,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          borderBottomWidth: divider ? 1 : 0,
+          borderBottomColor: palette.hairline,
         }}
-        className="items-center justify-center"
       >
-        {state === 'on' ? <Icon name="check" size={14} color={palette.onAcc} /> : null}
-        {state === 'some' ? <Icon name="minus" size={14} color={palette.onAcc} /> : null}
+        <View
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: 7,
+            borderWidth: 1.5,
+            borderColor: filled ? palette.ink : palette.inkFaint,
+            backgroundColor: filled ? palette.ink : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {state === 'on' ? <Icon name="check" size={14} color={palette.bg} /> : null}
+          {state === 'some' ? <Icon name="minus" size={14} color={palette.bg} /> : null}
+        </View>
+        {glyph ? (
+          <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 18, lineHeight: 24 }}>
+            {glyph}
+          </Text>
+        ) : null}
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={[
+            typeScale.body,
+            { flex: 1, color: palette.ink },
+            strong ? { fontFamily: fonts.uiSemibold } : null,
+          ]}
+        >
+          {label}
+        </Text>
+        {trailing ? (
+          <Text maxFontSizeMultiplier={1.3} style={MUTED_LINE}>
+            {trailing}
+          </Text>
+        ) : null}
       </View>
-      <Text
-        numberOfLines={1}
-        className={`ml-md flex-1 text-body text-ink ${strong ? 'font-semibold' : ''}`}
-      >
-        {label}
-      </Text>
-      {trailing ? (
-        <Text className="ml-sm text-label tabular-nums text-ink-faint">{trailing}</Text>
-      ) : null}
     </Pressable>
   );
 }

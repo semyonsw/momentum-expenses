@@ -601,7 +601,6 @@ export function describeCount(count: number, lang: Language = 'en'): string {
     // `few` is Russian's own third form, so it is the Russian word.
     amounts: plural(count, lang, {
       one: t('amount', lang),
-      few: 'суммы',
       many: t('amounts', lang),
     }),
   });

@@ -1,31 +1,39 @@
 /**
- * InsightsScreen — patterns in the spending log (X2, design 18).
+ * InsightsScreen — patterns in the spending log (X2).
  *
- *   ‹ INSIGHTS
- *   Patterns in your spending. Correlation, not cause.
+ *   ‹ Back
+ *   Insights
+ *   Patterns, not causes
  *   ╭──────────────────────────────────────────╮
- *   │ You spend more at weekends:              │
- *   │ 4 200 a day against 2 600 on weekdays.   │
- *   │ Weekends       ██████████████░░░         │
- *   │ Weekdays       ██████████░░░░░░░         │
+ *   │ You spend 62% more a day on weekends     │
+ *   │ than on weekdays.                        │
+ *   │ Weekends                  4,200 a day    │
+ *   │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬     │
+ *   │ Weekdays                  2,600 a day    │
+ *   │ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬──────────────────     │
  *   │ based on 16 weekend days and 40 weekdays │
  *   ╰──────────────────────────────────────────╯
  *
- * Every card is a sentence the numbers under it prove, with its sample in
- * micro text — the thresholds that decide whether a card exists at all are in
- * `lib/insights.ts`, and nothing here adds or rounds anything.
+ * Every card is a sentence the numbers under it prove, with its sample in a
+ * small caption — the thresholds that decide whether a card exists at all are
+ * in `lib/insights.ts`, and nothing here adds or rounds anything.
  *
- * "Correlation, not cause." sits ABOVE the cards, once, rather than on each:
- * repeated on every card it becomes wallpaper. The empty state is not an apology,
- * it is the rules — what will appear and what it takes — so a new user knows
- * the page is waiting on data rather than broken.
+ * 3.1 has no mockup for this page; it is drawn in the History page's language:
+ * a `Card` per pattern, each bar labelled ABOVE with its name and its figure
+ * (the Top categories rows), the larger side in the accent and the other in ink
+ * at half strength, so which side is bigger reads without the colour too.
+ *
+ * "Correlation, not cause" was a paragraph above the cards; it is the header's
+ * subtitle now — said once, where it frames everything under it. The empty state
+ * keeps the rule (what will appear and what it takes) in one card, so a new user
+ * knows the page is waiting on data rather than broken.
  */
 
 import { ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 
 import { ScreenHeader } from '../components/ScreenHeader';
-import { Kicker } from '../components/primitives';
+import { Card, ProgressBar } from '../components/ui';
 import { useInsights } from '../hooks/useInsights';
 import { useMoneyScale } from '../hooks/useMoneyScale';
 import { useLanguage, useT } from '../hooks/useT';
@@ -37,7 +45,15 @@ import {
   type InsightCard,
 } from '../lib/insights';
 import { useSettings } from '../state/settingsStore';
-import { glass, palette, radius } from '../theme/tokens';
+import { fonts, palette, typeScale } from '../theme/tokens';
+
+const CAPTION = {
+  fontFamily: fonts.ui,
+  fontSize: 13,
+  lineHeight: 18,
+  color: palette.inkMuted,
+  fontVariant: ['tabular-nums' as const],
+};
 
 export function InsightsScreen({ onBack }: { onBack: () => void }) {
   const t = useT();
@@ -53,130 +69,106 @@ export function InsightsScreen({ onBack }: { onBack: () => void }) {
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader title={t('Insights')} onBack={onBack} />
+      <ScreenHeader
+        title={t('Insights')}
+        subtitle={t('Patterns in your spending, not causes')}
+        onBack={onBack}
+      />
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text maxFontSizeMultiplier={1.3} className="mx-lg mb-md mt-md text-body text-ink-muted">
-          {`${t('Patterns in your spending.')} ${t('Correlation, not cause.')}`}
-        </Text>
-
         {cards.length > 0 ? (
-          <View className="mx-lg" style={{ gap: 10 }}>
-            {cards.map(({ id, card }) => (
-              <Card key={id} card={card} />
-            ))}
-          </View>
+          cards.map(({ id, card }) => <InsightCardView key={id} card={card} />)
         ) : (
-          <View
-            className="mx-lg"
-            style={{
-              padding: 16,
-              borderRadius: radius.card,
-              borderWidth: 1,
-              borderColor: glass.raisedEdge,
-              backgroundColor: glass.raised,
-            }}
-          >
-            <Kicker>{t('Nothing to show yet')}</Kicker>
-            <Text maxFontSizeMultiplier={1.3} className="mt-sm text-body text-ink-muted">
-              {t(
-                'A card appears here when your spending at weekends differs from your spending on weekdays.',
-              )}
+          <Card padding={16}>
+            <Text maxFontSizeMultiplier={1.3} style={[typeScale.body, { color: palette.ink }]}>
+              {t('Nothing to show yet.')}
             </Text>
-            <Text maxFontSizeMultiplier={1.3} className="mt-sm text-label text-ink-faint">
+            <Text maxFontSizeMultiplier={1.3} style={[CAPTION, { marginTop: 6 }]}>
               {t(
-                'It needs at least {days} days in each group over the last {window} weeks, and a gap of {relative}%. Smaller gaps are not shown.',
+                'A card appears when weekends and weekdays differ by {relative}% or more, with {days} days of each in the last {window} weeks.',
                 {
                   days: MIN_DAYS_PER_GROUP,
-                  window: INSIGHT_WINDOW_DAYS / 7,
-                  relative: MIN_RELATIVE * 100,
+                  window: Math.round(INSIGHT_WINDOW_DAYS / 7),
+                  relative: Math.round(MIN_RELATIVE * 100),
                 },
               )}
             </Text>
-          </View>
+          </Card>
         )}
       </ScrollView>
     </View>
   );
 }
 
-function Card({ card }: { card: InsightCard }) {
+function InsightCardView({ card }: { card: InsightCard }) {
+  const aLeads = card.aBar >= card.bBar;
   return (
-    <View
-      accessible
-      accessibilityLabel={`${card.title} ${card.aLabel}: ${card.aText}. ${card.bLabel}: ${card.bText}. ${card.sample}.`}
-      style={{
-        padding: 16,
-        borderRadius: radius.card,
-        borderWidth: 1,
-        borderColor: glass.raisedEdge,
-        backgroundColor: glass.raised,
-      }}
-    >
-      <Text
-        maxFontSizeMultiplier={1.3}
-        style={{ fontSize: 16.5, lineHeight: 23 }}
-        className="text-ink"
+    <Card padding={16}>
+      <View
+        accessible
+        accessibilityLabel={`${card.title} ${card.aLabel}: ${card.aText}. ${card.bLabel}: ${card.bText}. ${card.sample}.`}
       >
-        {card.title}
-      </Text>
-      <View className="mt-md" style={{ gap: 8 }}>
-        <Bar label={card.aLabel} text={card.aText} fraction={card.aBar} lit />
-        <Bar label={card.bLabel} text={card.bText} fraction={card.bBar} lit={false} />
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={[typeScale.body, { color: palette.ink, fontSize: 16, lineHeight: 22 }]}
+        >
+          {card.title}
+        </Text>
+        <View style={{ marginTop: 14, gap: 12 }}>
+          <Side label={card.aLabel} text={card.aText} fraction={card.aBar} lead={aLeads} />
+          <Side label={card.bLabel} text={card.bText} fraction={card.bBar} lead={!aLeads} />
+        </View>
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={[CAPTION, { marginTop: 12, color: palette.inkFaint }]}
+        >
+          {card.sample}
+        </Text>
       </View>
-      <Text maxFontSizeMultiplier={1.3} className="mt-md text-micro text-ink-faint">
-        {card.sample}
-      </Text>
-    </View>
+    </Card>
   );
 }
 
-/** One side of the comparison: its name, a bar, its figure. */
-function Bar({
+/** One side of the comparison: its name and figure on a line, the bar under. */
+function Side({
   label,
   text,
   fraction,
-  lit,
+  lead,
 }: {
   label: string;
   text: string;
   fraction: number;
-  lit: boolean;
+  lead: boolean;
 }) {
   return (
-    <View className="flex-row items-center" style={{ gap: 10 }}>
-      <Text
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-        style={{ width: 96 }}
-        className="text-label text-ink-muted"
-      >
-        {label}
-      </Text>
-      <View
-        className="flex-1 overflow-hidden rounded-pill"
-        style={{ height: 8, backgroundColor: glass.sunken }}
-      >
-        <View
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={[typeScale.body, { flex: 1, fontFamily: fonts.uiMedium, color: palette.ink }]}
+        >
+          {label}
+        </Text>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
           style={{
-            height: 8,
-            width: `${Math.max(0, Math.min(1, fraction)) * 100}%`,
-            borderRadius: radius.pill,
-            backgroundColor: lit ? palette.acc : palette.greenDim,
+            fontFamily: fonts.num,
+            fontSize: 15,
+            lineHeight: 20,
+            color: lead ? palette.acc : palette.ink,
+            fontVariant: ['tabular-nums'],
           }}
-        />
+        >
+          {text}
+        </Text>
       </View>
-      <Text
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-        style={{ minWidth: 44, textAlign: 'right' }}
-        className="text-label font-semibold tabular-nums text-ink"
-      >
-        {text}
-      </Text>
+      <ProgressBar fraction={fraction} height={6} color={lead ? palette.acc : palette.inkMuted} />
     </View>
   );
 }

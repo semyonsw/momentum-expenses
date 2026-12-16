@@ -1,128 +1,114 @@
 /**
- * TrendChart — one line, three gridlines, no axes box. The app's only chart.
+ * TrendChart — the history's one chart: spending as a washed area from zero,
+ * the running balance as a thin ink line over it, three plain rules behind.
  *
- *   80 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄●━━●
- *                        ╱
- *   70 ┄┄┄┄┄┄┄┄┄┄┄┄┄┄●╱
- *                 ╱
- *   60 ┄┄┄┄┄┄┄●╱
- *      ────────────────────────────
- *      11 JUN        9 JUL    8 AUG
+ *   ● Spent per day   ━ Balance
+ *   ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄━━━━●
+ *        ●        ╱╲         ━━━━━━━━━
+ *   ┄┄┄┄╱╲┄┄┄┄┄┄┄╱┄┄╲┄┄━━━━┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+ *   ▁▁▁╱▒▒╲▁▁╱╲▁╱▒▒▒▒╲▁▁╱╲▁▁▁▁▁▁╱╲▁▁▁▁▁▁▁▁▁▁
+ *   17 Nov            1 Dec            16 Dec
  *
- * ONE POINT PER SESSION, whatever the series is — top working weight, reps in a
- * session, kilograms moved in a workout. Never per set: a real session ramps and
- * drops inside one exercise ("80 kg × 7, then 75 kg × 7 7 6"), so charting sets
- * draws a sawtooth and invents a plateau out of a warm-up. `lib/trends.ts` owns
- * every series this renders, which is why they all fit one component.
+ * ── WHY ONE CHART, AND WHY IT MEASURES ITSELF ─────────────────────────────
  *
- * The value axis is not forced to zero. This chart is read for DIRECTION — "is it
- * going up" — and a 75-to-80 kg climb against a zero baseline is a flat line. The
- * gridlines carry the actual numbers, so the scale is never a mystery.
+ * 3.0 drew two charts, spending and then balance, each a fixed 342 × 160 box.
+ * 342 plus the page's margins is wider than a 360 dp phone, so on the phone this
+ * app actually runs on both charts ran off the right edge and the last week —
+ * the week anybody opens a history for — was the part cut off. The box now takes
+ * the width its parent gives it (`onLayout`) and draws nothing until it knows it,
+ * which is one blank frame rather than one wrong one.
  *
- * No axes box, no second series. A WASH under the line — green fading to nothing
- * by the baseline — and that is the only decoration: it gives the line a side, so
- * "above" and "below" read at a glance on a near-black page. It carries no number
- * the line is not already carrying. The gridlines are `green-dim` because they are
- * part of the same instrument as the line; the baseline is `hairline` because it
- * is structure, not data.
+ * Merging the two is the mockup's, and the reasons (why two scales in one box is
+ * honest here, why there are no axis numbers) are with the arithmetic in
+ * `lib/moneyHistoryChart.ts`. This file only measures and paints.
+ *
+ * Two marked points and no others: the spending peak (accent) and where the
+ * balance ends (ink). 3.0 put a dot on every bucket, ninety of them for three
+ * months, and a dot that every point has marks nothing.
+ *
+ * The legend is the screen's, not this component's: its words depend on the
+ * direction and the bucket ("Received per month"), which the screen knows.
  */
 
-import { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
   useAnimatedProps,
   useSharedValue,
-  withDelay,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, {
-  Circle,
-  Defs,
-  Line,
-  LinearGradient,
-  Polyline,
-  Stop,
-  Text as SvgText,
-} from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import { useLanguage } from '../hooks/useT';
-import { formatChartDate } from '../lib/days';
+import {
+  areaPath,
+  axisLabelIndices,
+  linePath,
+  pathLength,
+  peakIndex,
+  plotSeries,
+} from '../lib/moneyHistoryChart';
 import type { TrendPoint } from '../lib/trends';
-import { palette } from '../theme/tokens';
+import { fonts, palette } from '../theme/tokens';
 
-const AnimatedPolyline = Animated.createAnimatedComponent(Polyline);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** Matches `FocusMode.tsx`'s `EASING`. */
+/** The app's ease, `(.2,.8,.2,1)`. */
 const EASING = Easing.bezier(0.2, 0.8, 0.2, 1);
-/**
- * The dash a `strokeDashoffset` animation reveals the polyline through — the
- * same technique the design's `drawLine` keyframe uses. Not the line's actual
- * length: it only has to be longer than any path this fixed 342×160 box can
- * draw, so the offset can run the whole thing to 0 without a real measurement.
- */
-const DRAW_LENGTH = 1000;
 
-/** Rounded integers: right for reps, kilograms and plain counts. */
-function defaultFormat(value: number): string {
-  return String(Math.round(value));
-}
-
-/* Geometry from the design: a 342 × 160 box, plot area y 8–104, 34 wide gutter. */
-const WIDTH = 342;
-const HEIGHT = 160;
-const GUTTER = 34;
-const PLOT_TOP = 8;
-const PLOT_BOTTOM = 104;
-const BASELINE_Y = 128;
-const LABEL_Y = 150;
+/* The mockup's box: 134 tall, three rules at 46 / 88 / 130. */
+const HEIGHT = 134;
+const TOP = 10;
+const BOTTOM = 130;
+const RULES = [46, 88, 130];
+/** Clear at both ends so the end dots are whole circles. */
+const INSET = 4;
 
 interface TrendChartProps {
-  /** Oldest first, one point per session. Under two points nothing is drawn. */
+  /** The area: one direction's total per bucket, oldest first. */
   points: readonly TrendPoint[];
-  /**
-   * How a gridline's number reads — "80", "2:00", "4 720". Defaults to a rounded
-   * integer, which is right for reps, kilograms and counts.
-   */
-  formatValue?: (value: number) => string;
-  /**
-   * A flat wash at this opacity instead of the fading one. The e1RM chart (T-02)
-   * takes the design's 12% fill: one hue, an even wash, so the area under an
-   * ESTIMATE does not glow brighter near the line than the facts beside it.
-   */
-  flatWash?: number;
+  /** The line over it: the running balance over the same buckets. Optional. */
+  balance?: readonly TrendPoint[];
+  /** Under the chart, one per index from `axisLabelIndices` — the screen formats. */
+  axisLabels?: readonly string[];
+  /** The whole chart in one sentence: the peak and the end balance in words. */
+  accessibilityLabel: string;
 }
 
-export function TrendChart({ points, formatValue = defaultFormat, flatWash }: TrendChartProps) {
-  const lang = useLanguage();
-  /*
-   * Hooks run before the `points.length < 2` bail-out below, so a chart that
-   * gains its second point mid-session still gets an entrance the first time it
-   * actually draws.
-   */
+export function TrendChart({ points, balance, axisLabels, accessibilityLabel }: TrendChartProps) {
+  const [width, setWidth] = useState(0);
   const draw = useSharedValue(0);
-  /*
-   * Which series this is, counted. Part of each dot's key, so a new series mounts
-   * fresh dots that are hidden on the very frame it lands — as the fresh
-   * `Animated.Value(0)`s built in render used to be — instead of showing the old
-   * dots for a frame until an effect resets them.
-   */
-  const series = useRef({ points, run: 0 });
-  if (series.current.points !== points) series.current = { points, run: series.current.run + 1 };
-  const run = series.current.run;
+
+  const geometry = useMemo(() => {
+    if (width <= 0 || points.length < 2) return null;
+    const box = { width, top: TOP, bottom: BOTTOM, inset: INSET };
+    const values = points.map((p) => p.value);
+    const spend = plotSeries(values, box, 'fromZero');
+    const bal =
+      balance && balance.length === points.length
+        ? plotSeries(
+            balance.map((p) => p.value),
+            { ...box, top: TOP + 2, bottom: BOTTOM - 8 },
+            'fit',
+          )
+        : null;
+    const peak = peakIndex(values);
+    return {
+      spendLine: linePath(spend),
+      spendArea: areaPath(spend, BOTTOM),
+      spendLength: pathLength(spend) + 2,
+      balLine: bal ? linePath(bal) : '',
+      balLength: bal ? pathLength(bal) + 2 : 0,
+      balEnd: bal ? bal[bal.length - 1] : null,
+      peak: peak === null ? null : spend[peak],
+    };
+  }, [balance, points, width]);
 
   /*
-   * ON THE UI THREAD. `strokeDashoffset` and an SVG `opacity` are not properties
-   * the classic native driver can patch, so this entrance used to run on the JS
-   * driver: a timer per point — a hundred workouts is a hundred timers, staggered
-   * over ten seconds — each pushing a prop and redrawing the whole canvas every
-   * frame, three charts at once on the graphs page, exactly while it is being
-   * scrolled. Reanimated runs the same curves, same delays, off the JS thread.
-   *
-   * Replays whenever `points` is a new series, as it always has; the dots do the
-   * same by remounting under the new `run`.
+   * ON THE UI THREAD, as 3.0's was: the reveal is a dash offset run by
+   * Reanimated, replayed whenever the series changes. The dash is the line's
+   * measured length, not a guess — see `pathLength`.
    */
   useEffect(() => {
     if (points.length < 2) return;
@@ -130,180 +116,153 @@ export function TrendChart({ points, formatValue = defaultFormat, flatWash }: Tr
     draw.value = withTiming(1, {
       duration: 900,
       easing: EASING,
-      // Reanimated would skip it under Android's "Remove animations"; the RN
-      // Animated this replaced never did.
       reduceMotion: ReduceMotion.Never,
     });
-  }, [draw, points]);
-  const lineProps = useAnimatedProps(() => ({
-    strokeDashoffset: DRAW_LENGTH * (1 - draw.value),
+  }, [draw, points, balance]);
+
+  const spendLength = geometry?.spendLength ?? 0;
+  const balLength = geometry?.balLength ?? 0;
+  const spendProps = useAnimatedProps(() => ({
+    strokeDashoffset: spendLength * (1 - draw.value),
+  }));
+  const balProps = useAnimatedProps(() => ({
+    strokeDashoffset: balLength * (1 - draw.value),
   }));
 
   if (points.length < 2) return null;
-
-  const values = points.map((p) => p.value);
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  /*
-   * A flat run (every session the same number — exactly the case the nudge fires
-   * on) would divide by zero and collapse the line onto one gridline. Give it a
-   * nominal span so it draws as a level line mid-plot instead.
-   */
-  const span = max === min ? Math.max(max * 0.1, 1) : max - min;
-  const floor = max === min ? min - span / 2 : min;
-
-  const x = (index: number) =>
-    GUTTER + 18 + (index * (WIDTH - GUTTER - 40)) / Math.max(1, points.length - 1);
-  const y = (value: number) => PLOT_BOTTOM - ((value - floor) / span) * (PLOT_BOTTOM - PLOT_TOP);
-
-  /* Three gridlines: the highest value, the lowest, and the midpoint. */
-  const gridlines = [max, floor + span / 2, floor];
-
-  const polyline = points.map((p, i) => `${x(i)},${y(p.value)}`).join(' ');
-  const lastIndex = points.length - 1;
-  /*
-   * The same polyline closed down to the baseline, for the wash under it. It is
-   * not a second series and it carries no number the line does not already
-   * carry — it is there so the line has a side, which is what makes "above" and
-   * "below" readable at a glance on a near-black page.
-   */
-  const area = `${x(0)},${PLOT_BOTTOM} ${polyline} ${x(lastIndex)},${PLOT_BOTTOM}`;
-
-  // First, middle and last dates only — a label under every point would be a
-  // wall of text, and the shape is what's being read, not the dates.
-  const labelled = [0, Math.floor(lastIndex / 2), lastIndex].filter(
-    (value, index, all) => all.indexOf(value) === index,
-  );
+  const labelled = axisLabels ? axisLabelIndices(points.length) : [];
 
   return (
-    <View>
-      <Svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
-        <Defs>
-          <LinearGradient id="trendWash" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={palette.greenBright} stopOpacity={0.3} />
-            <Stop offset="100%" stopColor={palette.greenBright} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
+    <View accessible accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+      <View
+        style={{ height: HEIGHT }}
+        onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
+      >
+        {geometry ? (
+          <Svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`}>
+            <Defs>
+              <LinearGradient id="historyWash" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={palette.c2} stopOpacity={0.34} />
+                <Stop offset="1" stopColor={palette.c2} stopOpacity={0.02} />
+              </LinearGradient>
+              <LinearGradient id="historyLine" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={palette.c1} />
+                <Stop offset="0.55" stopColor={palette.c2} />
+                <Stop offset="1" stopColor={palette.c3} />
+              </LinearGradient>
+            </Defs>
 
-        {gridlines.map((value) => (
-          <Line
-            key={`grid-${value}`}
-            x1={GUTTER}
-            y1={y(value)}
-            x2={WIDTH}
-            y2={y(value)}
-            stroke={palette.greenDim}
-            strokeWidth={1}
-          />
-        ))}
+            {RULES.map((y) => (
+              <Path key={y} d={`M0 ${y}H${width}`} stroke={palette.hairline} strokeWidth={1} />
+            ))}
 
-        <Line
-          x1={GUTTER}
-          y1={BASELINE_Y}
-          x2={WIDTH}
-          y2={BASELINE_Y}
-          stroke={palette.hairline}
-          strokeWidth={1}
-        />
+            <Path d={geometry.spendArea} fill="url(#historyWash)" />
+            <AnimatedPath
+              d={geometry.spendLine}
+              fill="none"
+              stroke="url(#historyLine)"
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              strokeDasharray={geometry.spendLength}
+              animatedProps={spendProps}
+            />
+            {geometry.balLine !== '' ? (
+              <AnimatedPath
+                d={geometry.balLine}
+                fill="none"
+                stroke={palette.ink}
+                strokeOpacity={0.8}
+                strokeWidth={1.3}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                strokeDasharray={geometry.balLength}
+                animatedProps={balProps}
+              />
+            ) : null}
 
-        {gridlines.map((value) => (
-          <SvgText
-            key={`axis-${value}`}
-            x={0}
-            y={y(value) + 4}
-            fill={palette.inkFaint}
-            fontSize={12.5}
-            fontWeight="600"
-            letterSpacing={1.1}
-          >
-            {formatValue(value)}
-          </SvgText>
-        ))}
+            {geometry.peak ? (
+              <Circle cx={geometry.peak.x} cy={geometry.peak.y} r={3.5} fill={palette.acc} />
+            ) : null}
+            {geometry.balEnd ? (
+              <Circle cx={geometry.balEnd.x} cy={geometry.balEnd.y} r={3.5} fill={palette.ink} />
+            ) : null}
+          </Svg>
+        ) : null}
+      </View>
 
-        {flatWash != null ? (
-          <Polyline points={area} fill={palette.greenBright} fillOpacity={flatWash} stroke="none" />
-        ) : (
-          <Polyline points={area} fill="url(#trendWash)" stroke="none" />
-        )}
-
-        <AnimatedPolyline
-          points={polyline}
-          fill="none"
-          stroke={palette.greenBright}
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray={DRAW_LENGTH}
-          animatedProps={lineProps}
-        />
-
-        {/* Hollow dots for history, one solid dot for the latest session — the
-            only point that is still a live fact rather than a record. Each pops
-            in after the line reaches it, left to right. */}
-        {points.map((point, index) => (
-          <TrendDot
-            key={`${run}-${point.at}-${index}`}
-            index={index}
-            cx={x(index)}
-            cy={y(point.value)}
-            latest={index === lastIndex}
-          />
-        ))}
-
-        {labelled.map((index) => (
-          <SvgText
-            key={`label-${index}`}
-            x={x(index)}
-            y={LABEL_Y}
-            textAnchor={index === 0 ? 'start' : index === lastIndex ? 'end' : 'middle'}
-            fill={palette.inkFaint}
-            fontSize={12.5}
-            fontWeight="600"
-            letterSpacing={1.1}
-          >
-            {formatChartDate(points[index].at, lang)}
-          </SvgText>
-        ))}
-      </Svg>
+      {axisLabels && labelled.length > 0 ? (
+        <View
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={{
+            marginTop: 6,
+            flexDirection: 'row',
+            justifyContent: labelled.length === 1 ? 'center' : 'space-between',
+          }}
+        >
+          {labelled.map((index) => (
+            <Text
+              key={index}
+              maxFontSizeMultiplier={1.2}
+              style={{
+                fontFamily: fonts.ui,
+                fontSize: 13,
+                lineHeight: 18,
+                color: palette.inkFaint,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {axisLabels[index] ?? ''}
+            </Text>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 /**
- * One dot, popping in after the line reaches it: 260 ms from `500 + 90·index`.
- * Hollow for history, solid for the latest session.
+ * The two-entry key above the chart: a gradient chip for the area, a short ink
+ * rule for the balance. Words, not colours alone — the user's rule.
  */
-function TrendDot({
-  index,
-  cx,
-  cy,
-  latest,
+export function TrendLegend({
+  areaLabel,
+  lineLabel,
 }: {
-  index: number;
-  cx: number;
-  cy: number;
-  latest: boolean;
+  areaLabel: string;
+  /** Absent when there is no balance line. */
+  lineLabel?: string;
 }) {
-  const shown = useSharedValue(0);
-  useEffect(() => {
-    shown.value = withDelay(
-      500 + index * 90,
-      withTiming(1, { duration: 260, easing: EASING, reduceMotion: ReduceMotion.Never }),
-      ReduceMotion.Never,
-    );
-  }, [index, shown]);
-  const dotProps = useAnimatedProps(() => ({ opacity: shown.value }));
-  return latest ? (
-    <AnimatedCircle cx={cx} cy={cy} r={4} fill={palette.greenBright} animatedProps={dotProps} />
-  ) : (
-    <AnimatedCircle
-      cx={cx}
-      cy={cy}
-      r={3}
-      fill={palette.bg}
-      stroke={palette.greenBright}
-      strokeWidth={2}
-      animatedProps={dotProps}
-    />
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View
+          style={{ width: 12, height: 8, borderRadius: 2, backgroundColor: palette.acc }}
+          importantForAccessibility="no"
+        />
+        <Text style={LEGEND_TEXT} maxFontSizeMultiplier={1.3}>
+          {areaLabel}
+        </Text>
+      </View>
+      {lineLabel ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View
+            style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: palette.ink }}
+            importantForAccessibility="no"
+          />
+          <Text style={LEGEND_TEXT} maxFontSizeMultiplier={1.3}>
+            {lineLabel}
+          </Text>
+        </View>
+      ) : null}
+    </View>
   );
 }
+
+const LEGEND_TEXT = {
+  fontFamily: fonts.ui,
+  fontSize: 13,
+  lineHeight: 18,
+  color: palette.inkMuted,
+} as const;

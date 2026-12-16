@@ -1,38 +1,50 @@
 /**
- * GoalsScreen — what the user is saving towards (M5, design 15).
+ * GoalsScreen — what the user is saving towards (M5; 3.1 layout).
  *
- *   ‹ SAVINGS GOALS
- *   ┌───────────────────────────────────────────────┐
- *   │ ( 58% )  💻 New laptop                         │
- *   │          380,000 of 650,000 AMD · by 31 March  │
- *   │          45,000 AMD a month to get there       │   ← accent
- *   └───────────────────────────────────────────────┘
+ *   ‹ Back
+ *   Savings goals
+ *   ╭──────────────────────────────────────────────╮
+ *   │ [💻] New laptop                By 31 March › │
+ *   │  ╭────╮   Saved                              │
+ *   │ │ 58% │   380,000                            │
+ *   │  ╰────╯   of 650,000 AMD                     │
+ *   │           From Cash                          │
+ *   │ ──────────────────────────────────────────── │
+ *   │ 45,000 a month to get there                  │   ← accent
+ *   ╰──────────────────────────────────────────────╯
+ *   Goals read an account's balance. Move money in with a transfer.
+ *   [          + Add a goal          ]                  ← pinned at the foot
  *
- * Each goal reads ONE subsection's balance (`lib/goals.ts`), so there is no
- * "add money to the goal" button here: money goes in the way it always does, a
- * transfer into that subsection from Finance. A past date is said plainly and
- * in the ordinary ink; a goal on an archived subsection stays, last and dimmed,
- * paused. Two goals on one subsection both read all of it, and the card says
- * so instead of splitting the money by a guess.
+ * The ring is the card's hero (112 dp, the theme gradient) because "how far am
+ * I" is the one question a goal answers; the money under "Saved" is the proof.
+ * The whole card is one button with a › — it opens the goal's sheet, which is
+ * where it is renamed, moved or deleted.
+ *
+ * Each goal reads ONE account's balance (`lib/goals.ts`), so there is no "add
+ * money to the goal" button here: money goes in the way it always does, a
+ * transfer into that account from Finance — the one-line tip says so. A past
+ * date is said plainly and muted; a goal on an archived account stays, last and
+ * dimmed, paused. Two goals on one account both read all of it, and the card
+ * says so instead of splitting the money by a guess.
  */
 
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PrimaryButton } from '../components/buttons';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { GoalSheet } from '../components/GoalSheet';
+import { Icon } from '../components/Icon';
 import { ProgressRing } from '../components/ProgressRing';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { BubblePressable } from '../components/bubbles';
-import { pressedStyle } from '../components/motion';
-import { DashedAdd } from '../components/primitives';
+import { Card, IconTile } from '../components/ui';
 import { useMoneyScale } from '../hooks/useMoneyScale';
 import { useToday } from '../hooks/useToday';
 import { useLanguage, useT } from '../hooks/useT';
 import {
   describeGoalProgress,
-  describeGoalStatus,
   goalPercent,
   goalProgress,
   monthEndAhead,
@@ -40,14 +52,17 @@ import {
   type GoalDraft,
   type SavingsGoal,
 } from '../lib/goals';
+import { goalDateLabel, goalFootLine } from '../lib/goalsCard';
+import { formatValue } from '../lib/money';
 import { useMoney } from '../state/moneyStore';
 import { useSettings } from '../state/settingsStore';
-import { glass, palette, radius } from '../theme/tokens';
+import { fonts, gutter, palette, typeScale } from '../theme/tokens';
 
 export function GoalsScreen({ onBack }: { onBack: () => void }) {
   const t = useT();
   const lang = useLanguage();
   const today = useToday();
+  const insets = useSafeAreaInsets();
   const currency = useSettings((s) => s.currencyCode);
   const scale = useMoneyScale();
   const goals = useMoney((s) => s.goals);
@@ -94,98 +109,133 @@ export function GoalsScreen({ onBack }: { onBack: () => void }) {
       <ScreenHeader title={t('Savings goals')} onBack={onBack} />
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="mx-lg mb-md mt-md text-body text-ink-muted">
-          {t(
-            'A goal reads one account’s balance. Move money into it with a transfer on Finance, and the goal fills.',
-          )}
-        </Text>
-
-        <View className="mx-lg" style={{ gap: 8 }}>
-          {rows.map(({ goal, progress, shared, account }) => {
-            const paused = progress.state === 'paused';
-            const status = describeGoalStatus(progress, account?.name ?? '', currency, scale, lang);
-            const percent = goalPercent(progress);
-            return (
-              <BubblePressable
-                key={goal.id}
+        {rows.map(({ goal, progress, shared, account }) => {
+          const paused = progress.state === 'paused';
+          const percent = goalPercent(progress);
+          const accountName = account?.name ?? '';
+          const foot = goalFootLine(progress, accountName, currency, scale, lang);
+          const dateLabel = goalDateLabel(goal, today, lang);
+          return (
+            <View key={goal.id} style={{ opacity: paused ? 0.6 : 1 }}>
+              <Card
+                padding={16}
                 onPress={() => setEditing(goal)}
-                radius={radius.card}
-                accessibilityRole="button"
-                accessibilityLabel={`${goal.name}. ${percent}%. ${describeGoalProgress(goal, progress, currency, scale, lang)}. ${status ?? ''}`}
-                accessibilityHint={t('Opens the goal')}
-                style={(state) => [
-                  pressedStyle(state),
-                  {
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    padding: 16,
-                    borderRadius: radius.card,
-                    borderWidth: 1,
-                    borderColor: glass.raisedEdge,
-                    backgroundColor: glass.raised,
-                    opacity: paused ? 0.6 : 1,
-                  },
-                ]}
+                accessibilityLabel={`${goal.name}. ${percent}%. ${describeGoalProgress(goal, progress, currency, scale, lang)}. ${foot.text}. ${t('Edit goal')}`}
               >
-                <ProgressRing fraction={progress.fraction} size={64} stroke={4}>
-                  <Text
-                    maxFontSizeMultiplier={1.3}
-                    style={{ fontSize: 13.5 }}
-                    className="font-semibold tabular-nums text-ink"
-                  >
-                    {`${percent}%`}
-                  </Text>
-                </ProgressRing>
-                <View className="ml-md flex-1">
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <IconTile glyph={goal.glyph} />
                   <Text
                     numberOfLines={1}
                     maxFontSizeMultiplier={1.3}
-                    className="text-body font-medium text-ink"
+                    style={[typeScale.h2, { color: palette.ink, flex: 1 }]}
                   >
-                    {`${goal.glyph} ${goal.name}`}
+                    {goal.name}
                   </Text>
+                  <Text maxFontSizeMultiplier={1.3} style={[typeScale.label, muted]}>
+                    {dateLabel}
+                  </Text>
+                  <Icon name="chevron-right" size={16} color={palette.inkFaint} />
+                </View>
+
+                <View
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 14 }}
+                >
+                  <ProgressRing fraction={progress.fraction} size={112} stroke={10} gradient>
+                    <Text
+                      maxFontSizeMultiplier={1.2}
+                      style={{
+                        fontFamily: fonts.numBold,
+                        fontSize: 22,
+                        lineHeight: 28,
+                        color: palette.ink,
+                        fontVariant: ['tabular-nums'],
+                      }}
+                    >
+                      {`${percent}%`}
+                    </Text>
+                  </ProgressRing>
+                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                    <Text maxFontSizeMultiplier={1.3} style={[typeScale.label, muted]}>
+                      {t('Saved')}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      maxFontSizeMultiplier={1.2}
+                      style={{
+                        fontFamily: fonts.numBold,
+                        fontSize: 28,
+                        lineHeight: 32,
+                        letterSpacing: -0.8,
+                        color: palette.ink,
+                        fontVariant: ['tabular-nums'],
+                      }}
+                    >
+                      {formatValue(Math.max(0, progress.saved), scale)}
+                    </Text>
+                    <Text maxFontSizeMultiplier={1.3} style={[typeScale.body, muted]}>
+                      {t('of')}{' '}
+                      <Text style={{ fontFamily: fonts.num, color: palette.inkSoft }}>
+                        {formatValue(goal.target, scale)}
+                      </Text>{' '}
+                      {currency}
+                    </Text>
+                    {accountName ? (
+                      <Text
+                        maxFontSizeMultiplier={1.3}
+                        style={[typeScale.label, { color: palette.inkFaint }]}
+                      >
+                        {shared
+                          ? t('From {name}, shared with another goal', { name: accountName })
+                          : t('From {name}', { name: accountName })}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                {foot.text ? (
                   <Text
                     maxFontSizeMultiplier={1.3}
-                    className="mt-[2px] text-label tabular-nums text-ink-muted"
+                    style={[
+                      typeScale.body,
+                      {
+                        fontFamily: fonts.uiMedium,
+                        color: foot.tone === 'accent' ? palette.acc : palette.inkMuted,
+                        marginTop: 14,
+                        paddingTop: 12,
+                        borderTopWidth: 1,
+                        borderTopColor: palette.hairline,
+                      },
+                    ]}
                   >
-                    {describeGoalProgress(goal, progress, currency, scale, lang)}
+                    {foot.text}
                   </Text>
-                  {status ? (
-                    <Text
-                      maxFontSizeMultiplier={1.3}
-                      style={{
-                        color:
-                          progress.state === 'active' || progress.state === 'reached'
-                            ? palette.acc
-                            : palette.inkMuted,
-                      }}
-                      className="mt-[2px] text-label font-medium tabular-nums"
-                    >
-                      {status}
-                    </Text>
-                  ) : null}
-                  {shared && account ? (
-                    <Text
-                      maxFontSizeMultiplier={1.3}
-                      className="mt-[2px] text-label text-ink-faint"
-                    >
-                      {t('Shares {name} with another goal.', { name: account.name })}
-                    </Text>
-                  ) : null}
-                </View>
-              </BubblePressable>
-            );
-          })}
-          <DashedAdd label={t('Add a goal')} onPress={() => setEditing('new')} />
-        </View>
+                ) : null}
+              </Card>
+            </View>
+          );
+        })}
+
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={[typeScale.micro, muted, { textAlign: 'center', marginTop: 4 }]}
+        >
+          {t('Goals read an account’s balance. Move money in with a transfer.')}
+        </Text>
       </ScrollView>
+
+      <View
+        style={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 16 }}
+      >
+        <PrimaryButton label={t('Add a goal')} icon="plus" onPress={() => setEditing('new')} />
+      </View>
 
       {editing ? (
         <GoalSheet
-          title={editing === 'new' ? t('Savings goal') : editing.name}
+          title={editing === 'new' ? t('New savings goal') : editing.name}
           initial={
             editing === 'new'
               ? {
@@ -204,8 +254,8 @@ export function GoalsScreen({ onBack }: { onBack: () => void }) {
                 }
           }
           accounts={
-            /* An archived subsection stays offered while it is this goal's own,
-               so opening a paused goal does not silently move it. */
+            /* An archived account stays offered while it is this goal's own, so
+               opening a paused goal does not silently move it. */
             editing !== 'new' && !live.some((account) => account.id === editing.accountId)
               ? [...live, ...accounts.filter((account) => account.id === editing.accountId)]
               : live
@@ -245,3 +295,5 @@ export function GoalsScreen({ onBack }: { onBack: () => void }) {
     </View>
   );
 }
+
+const muted = { color: palette.inkMuted } as const;

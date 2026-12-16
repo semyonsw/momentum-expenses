@@ -6,11 +6,12 @@
  *   │ ┌──────┐ ┌──────────────────────────────┐  │  ← the colour, and the theme
  *   │ │  ●   │ │ c1 ─────── NEW ─────── c3    │  │    it would make
  *   │ └──────┘ └──────────────────────────────┘  │
- *   │ ● ● ● ● ● ● ● ● ● ● ● ●                    │  ← twelve hues
+ *   │ Hue   ● ● ● ● ● ●                          │  ← twelve hues, two rows
+ *   │       ● ● ● ● ● ●                          │
  *   │ ■ ■ ■ ■ ■ ■                                │  ← tones of the chosen one
  *   │ ■ ■ ■ ■ ■ ■                                │
- *   │ # [3DDC84 ]                                │  ← or type it
- *   │ (            ✓ Done             )          │
+ *   │ Hex colour  # [3DDC84 ]                    │  ← or type it
+ *   │ (            ✓ Apply            )          │
  *   ╰────────────────────────────────────────────╯
  *
  * ── WHY IN-APP ────────────────────────────────────────────────────────────
@@ -28,6 +29,12 @@
  * the first swatch. So the choice lives in this sheet's state, the preview shows
  * what it WOULD look like, and only `Done` hands it to the caller. The scrim and
  * back are the non-committal answer, as on every sheet.
+ *
+ * ── 3.1 ───────────────────────────────────────────────────────────────────
+ *
+ * The twelve hue dots were 24 dp in one row — half a thumb each. They are two
+ * rows of six at 36 dp (44 with slop), the tones are 44 tall, the two groups and
+ * the hex field have visible labels, and `Apply` is the shared `PrimaryButton`.
  */
 
 import { useMemo, useState } from 'react';
@@ -35,11 +42,9 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { Sheet } from './Sheet';
-import { BubblePressable } from './bubbles';
-import { SpecularEdge } from './glass';
+import { PrimaryButton } from './buttons';
 import { Icon } from './Icon';
 import { useRevealOnFocus } from './KeyboardAware';
-import { pressedStyle } from './motion';
 import { useT } from '../hooks/useT';
 import { tap } from '../lib/feedback';
 import {
@@ -50,7 +55,25 @@ import {
   toneGrid,
 } from '../lib/colorPicker';
 import { deriveTheme, type ThemeColors } from '../lib/theme';
-import { gradientFill, palette, radius, specularHeavy } from '../theme/tokens';
+import { fonts, palette, radius, soft } from '../theme/tokens';
+
+/** A group's visible name inside the sheet. */
+function GroupLabel({ children }: { children: string }) {
+  return (
+    <Text
+      maxFontSizeMultiplier={1.3}
+      style={{
+        fontFamily: fonts.uiMedium,
+        fontSize: 13,
+        lineHeight: 18,
+        color: palette.inkMuted,
+        marginBottom: 6,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
 
 export function ColorPickerSheet({
   index,
@@ -111,7 +134,7 @@ export function ColorPickerSheet({
           >
             <Text
               maxFontSizeMultiplier={1.3}
-              style={{ fontFamily: 'monospace', fontSize: 13, color: preview.onAcc }}
+              style={{ fontFamily: fonts.num, fontSize: 13, color: preview.onAcc }}
             >
               {hex}
             </Text>
@@ -119,38 +142,45 @@ export function ColorPickerSheet({
         </View>
       </View>
 
-      {/* THE HUE STRIP. Each dot is its hue at full strength. */}
-      <View className="mt-lg flex-row justify-between">
-        {PICKER_HUES.map((h, i) => {
-          const selected = i === hue;
-          const fill = hslToHex(h, 100, 50);
-          return (
-            <Pressable
-              key={h}
-              onPress={() => {
-                tap();
-                setHue(i);
-              }}
-              hitSlop={4}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${t('Hue')} ${h}°`}
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: radius.pill,
-                backgroundColor: fill,
-                borderWidth: selected ? 2 : 0,
-                borderColor: palette.ink,
-                transform: [{ scale: selected ? 1.15 : 1 }],
-              }}
-            />
-          );
-        })}
+      {/* THE HUE STRIP. Each dot is its hue at full strength; two rows of six. */}
+      <View className="mt-lg">
+        <GroupLabel>{t('Hue')}</GroupLabel>
+        <View style={{ gap: 8 }}>
+          {[PICKER_HUES.slice(0, 6), PICKER_HUES.slice(6)].map((row, r) => (
+            <View key={r} className="flex-row justify-between">
+              {row.map((h, j) => {
+                const i = r * 6 + j;
+                const selected = i === hue;
+                return (
+                  <Pressable
+                    key={h}
+                    onPress={() => {
+                      tap();
+                      setHue(i);
+                    }}
+                    hitSlop={4}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`${t('Hue')} ${h}°`}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: radius.pill,
+                      backgroundColor: hslToHex(h, 100, 50),
+                      borderWidth: selected ? 3 : 0,
+                      borderColor: palette.ink,
+                    }}
+                  />
+                );
+              })}
+            </View>
+          ))}
+        </View>
       </View>
 
       {/* THE TONES of that hue: saturation down, lightness across. */}
-      <View className="mt-md" style={{ gap: 6 }}>
+      <View className="mt-lg" style={{ gap: 6 }}>
+        <GroupLabel>{t('Tone')}</GroupLabel>
         {grid.map((row, r) => (
           <View key={r} className="flex-row" style={{ gap: 6 }}>
             {row.map((swatch) => {
@@ -164,7 +194,7 @@ export function ColorPickerSheet({
                   accessibilityLabel={swatch}
                   style={{
                     flex: 1,
-                    height: 34,
+                    height: 44,
                     borderRadius: 10,
                     backgroundColor: swatch,
                     alignItems: 'center',
@@ -189,15 +219,18 @@ export function ColorPickerSheet({
 
       {/* OR TYPE IT. Applied the moment it is six digits; a half-typed value
           leaves the last good colour standing. */}
+      <View className="mt-lg">
+        <GroupLabel>{t('Hex colour')}</GroupLabel>
+      </View>
       <View
-        className="mt-md flex-row items-center"
+        className="flex-row items-center"
         style={{
           height: 52,
-          paddingHorizontal: 16,
-          borderRadius: 16,
+          paddingHorizontal: 14,
+          borderRadius: radius.inner,
           borderWidth: 1,
-          borderColor: 'rgba(236,241,238,0.08)',
-          backgroundColor: 'rgba(236,241,238,0.04)',
+          borderColor: soft.outline,
+          backgroundColor: soft.fill,
         }}
       >
         <Text
@@ -239,41 +272,9 @@ export function ColorPickerSheet({
         <View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: hex }} />
       </View>
 
-      {/* DONE — the only thing in this sheet that writes anything. */}
-      <View className="mt-lg" style={{ borderRadius: radius.pill }}>
-        <BubblePressable
-          onPress={() => onDone(hex)}
-          radius="pill"
-          bubbleColor={palette.ink}
-          accessibilityRole="button"
-          accessibilityLabel={t('Apply')}
-          style={(state) => [
-            pressedStyle(state),
-            {
-              height: 56,
-              borderRadius: radius.pill,
-              overflow: 'hidden',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-            },
-          ]}
-        >
-          <LinearGradient
-            {...gradientFill()}
-            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          />
-          <SpecularEdge color={specularHeavy} radius={radius.pill} height={2} />
-          <Icon name="check" size={16} color={palette.onAcc} />
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.3}
-            style={{ marginLeft: 8, color: palette.onAcc }}
-            className="text-body font-semibold"
-          >
-            {t('Apply')}
-          </Text>
-        </BubblePressable>
+      {/* APPLY — the only thing in this sheet that writes anything. */}
+      <View className="mt-lg">
+        <PrimaryButton label={t('Apply')} icon="check" onPress={() => onDone(hex)} />
       </View>
     </Sheet>
   );

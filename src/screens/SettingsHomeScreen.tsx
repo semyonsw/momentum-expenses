@@ -1,112 +1,89 @@
 /**
- * SettingsHomeScreen — the look, the app's door, one export, one import, one reset.
+ * SettingsHomeScreen — the look, the money's defaults, the assistant, and the
+ * one file that holds everything (3.1).
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ SETTINGS                            РУ  EN   │
- *   │ APPEARANCE                                   │
+ *   │ Settings                                     │
+ *   │ Appearance                                   │
  *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ ▓▓▓▓▓▓▓ Fintech Lime ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ◐  │ │  ← the live gradient
- *   │ │ PRESETS  [▓▓ Lime ✓] [▓▓ Emerald]        │ │
- *   │ │          [▓▓ …     ] [▓▓ …      ]        │ │
- *   │ │ Custom · pick your own three   ● ● ●     │ │
+ *   │ │ ▓▓▓▓▓▓▓▓ Fintech Lime ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ │ │  ← the live gradient
+ *   │ │  ◉✓    ◉     ◉     ◉                     │ │  ← 4 × 2 presets
+ *   │ │  ◉     ◉     ◉     ◉                     │ │
+ *   │ │ ●●● Custom colours                     › │ │
  *   │ └──────────────────────────────────────────┘ │
- *   │ FINANCE                                      │  ← the money's own settings
- *   │ ┌──────────────────────────────────────────┐ │
- *   │ │ ▣ Finance settings                     › │ │
- *   │ └──────────────────────────────────────────┘ │
- *   │ AI · EVERYTHING, IN ONE FILE · reset         │
+ *   │ General                                      │
+ *   │   Currency · Opens on · AI coach · Achievements
+ *   │ Backup                                       │
+ *   │   Last backup / 2 hours ago                  │
+ *   │   (          Back up now          )          │  ← the screen's one primary
+ *   │   Auto-backup  · Restore · CSV · Folder      │
+ *   │ Reset settings                               │
  *   └──────────────────────────────────────────────┘
+ *
+ * ── ROWS WITH VALUES, NOT ROWS WITH SENTENCES ─────────────────────────────
+ *
+ * 3.0 put a kicker over every row and a sentence under it, and three paragraphs
+ * of how-it-works under the cards. 3.1 is a settings list: each row says its
+ * CURRENT VALUE on the right (`Currency · AMD`), and the words for those values
+ * are `lib/settingsHome.ts`. What a row is for is what its name says; what used
+ * to be explained here is in the confirm sheets, where it is read at the moment
+ * it matters.
  *
  * ── APPEARANCE FIRST, AND WHY ─────────────────────────────────────────────
  *
  * The theme is the one setting that changes every screen at once, and the only
- * one whose effect can be SEEN from here — so it leads, as a preview of itself
- * rather than as a row naming it. A preset is one tap. Custom's three dots open
- * `ColorPickerSheet`, which writes nothing until `Apply`: a theme change remounts
- * the whole app, and a picker that wrote per tap would close itself under the
- * thumb. The theme names are data in `lib/theme.ts` and go through `t()` here.
+ * one whose effect can be SEEN from here — so it leads, as a preview of itself.
+ * A preset is one tap on its swatch; the chosen one is ticked AND ringed, so the
+ * state does not rest on colour. `Custom colours` is a row that opens a sheet of
+ * its three colours, each opening `ColorPickerSheet`, which writes nothing until
+ * `Apply`: a theme change remounts the whole app, and a picker that wrote per
+ * tap would close itself under the thumb.
  *
- * ── ONE ROW FOR THE MONEY, AND EVERYTHING ELSE UNDER IT ─────────────────
+ * ── ONE PRIMARY: BACK UP NOW ──────────────────────────────────────────────
  *
- * The settings that shape the money — the currency label, the window the
- * section opens on — are one row away, `Finance settings`, rather than spread
- * through this scroll. Everything below the row is about the app as a whole: the
- * assistant's key, the game layer, the backup, the reset.
+ * 3.0 had `Export everything` in the list AND a ghost floating `Back up now`
+ * that did the same write. Now it is one full-width button inside the backup
+ * card, under the age of the last copy — the question and its answer together.
+ * The floating slot is gone from this screen. The rest of the card is rows:
+ * the automatic switch, `Restore from a file` (read, then a danger confirm that
+ * says what is in the file and what goes), `Export CSV` (a way to READ the log
+ * elsewhere, never a backup — so it has its own sheet that says so), and
+ * `Choose backup folder`, which 3.0 only offered as a side effect of the others.
  *
- * ── AND ONE OF EACH, UNDERNEATH ────────────────────────────────────────────
+ * The automatic backup stays above the import and export, because it is the
+ * thing that makes remembering to export optional (`lib/backup.ts`).
  *
- * There were eight data rows across this screen and three more elsewhere: a
- * whole-phone export, a CSV export, a replace, a merge, a CSV import, and an
- * export-and-import pair for each of Momentum's three sections. Every one of them
- * worked. Together they made the one that matters — everything, out to a file
- * you can read — just another row in a list of things to be careful about, and a
- * backup you have to choose between is a backup you put off.
+ * ── ONE SWITCH FOR THE GAME LAYER ─────────────────────────────────────────
  *
- * So: one file holds the log and the settings. `Export everything` writes it,
- * `Replace everything from a file` reads it back, and `Reset every setting` puts
- * the preferences back to their defaults WITHOUT touching a single logged row.
- * The reset is here rather than in `Finance settings` because it also resets
- * the appearance-free general ones (`settingsStore.resetToDefaults`).
+ * `Achievements` is one switch, off by default (`lib/engagement.ts`). While it is
+ * on, its level and badge rows appear under it in the same card.
  *
- * ONE QUIET ROW MORE, for spreadsheets (M7): `Export a spreadsheet (CSV)` opens
- * a sheet offering the amounts. One row and a sheet, so the data card still
- * reads as one export, one import; muted rather
- * than green, because it is a way to READ the log in a spreadsheet, not a way to
- * keep it — a CSV restores nothing, and there is no CSV import (`lib/csv.ts`).
- *
- * The automatic backup stays, above them, because it is not an export — it is the
- * thing that makes remembering to export optional, and `lib/backup.ts` is right
- * that protection depending on the user's memory of a menu is not protection.
- *
- * ── ONE SWITCH FOR THE GAME LAYER (Wave 3) ────────────────────────────────
- *
- * `Achievements and levels` sits under the assistant, off by default, as one
- * switch rather than one per piece (`lib/engagement.ts` has the argument). It
- * is here and not in `Finance settings` because it is about the whole app. The badge gallery's door appears under it only while it
- * is on.
- *
- * (The РУ / EN switch that sat in the corner went with Russian in 3.1.)
+ * `Reset settings` is last, in coral, and asks first. It resets preferences and
+ * touches nothing logged (`settingsStore.resetToDefaults`).
  */
 
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Pressable } from '../components/Pressable';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { AiOrb } from '../components/AiOrb';
 import { ColorPickerSheet } from '../components/ColorPickerSheet';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { Icon } from '../components/Icon';
-import { MaterialSymbol, type SymbolName } from '../components/MaterialSymbol';
-import { FADE_ON, RunningText } from '../components/RunningText';
-import { Sheet } from '../components/Sheet';
-import { SectionTopBar } from '../components/SectionTopBar';
-import { BubblePressable } from '../components/bubbles';
-import {
-  FloatingAction,
-  GlassSurface,
-  Lamps,
-  SpecularEdge,
-  useBarInsets,
-} from '../components/glass';
-import { pressedStyle } from '../components/motion';
-import {
-  DangerFootAction,
-  Kicker,
-  Separator,
-  SwitchRow,
-  TextButton,
-  Toggle,
-} from '../components/primitives';
 import { LevelSheet } from '../components/LevelSheet';
+import { Pressable } from '../components/Pressable';
+import { SectionTopBar } from '../components/SectionTopBar';
+import { Sheet, SheetCancel } from '../components/Sheet';
+import { SuccessPopup } from '../components/SuccessPopup';
+import { DangerTextButton, PrimaryButton } from '../components/buttons';
+import { Lamps, useBarInsets } from '../components/glass';
+import { pressedStyle } from '../components/motion';
+import { Toggle } from '../components/primitives';
+import { Card, ListRow, SectionHeading } from '../components/ui';
 import { useBadges, useLevel } from '../hooks/useEngagement';
-import { formatValue } from '../lib/money';
-import { describeNextLevel } from '../lib/xp';
+import { useLanguage, useT } from '../hooks/useT';
 import { describeGallery } from '../lib/achievements';
-import { engagementOn, engagementView } from '../lib/engagement';
-import { SparkleCircle } from '../components/AiEntryCard';
-import { useAi } from '../state/aiStore';
-import { requestBackup, runBackupNow, type BackupRun } from '../hooks/useAutoBackup';
 import { describeBackupAge, failureNeedsFolder } from '../lib/autoBackup';
 import { describeCounts, parseBackup, type BackupCounts, type BackupEnvelope } from '../lib/backup';
 import {
@@ -118,13 +95,17 @@ import {
   saveCsvFile,
 } from '../lib/backupFile';
 import { csvBaseName } from '../lib/csv';
-import { useLanguage, useT } from '../hooks/useT';
+import { engagementOn, engagementView } from '../lib/engagement';
 import { commit, tap } from '../lib/feedback';
+import { formatValue } from '../lib/money';
+import { describeAiStatus, describeAutoBackup, describeOpensOn, rowsOf } from '../lib/settingsHome';
+import { THEME_PRESETS, deriveTheme, themeName, type ThemePreset } from '../lib/theme';
+import { describeNextLevel } from '../lib/xp';
+import { requestBackup, runBackupNow, type BackupRun } from '../hooks/useAutoBackup';
+import { useAi } from '../state/aiStore';
 import { applyBackup, exportCsvText, restorableCounts } from '../state/dataTransfer';
-import { SuccessPopup } from '../components/SuccessPopup';
 import { useSettings } from '../state/settingsStore';
-import { THEME_PRESETS, themeColors, themeName, type ThemePreset } from '../lib/theme';
-import { ai, gradientBar, palette, radius, tint } from '../theme/tokens';
+import { fonts, gradientBar, gutter, palette, radius, soft } from '../theme/tokens';
 
 /** A file that has been read and understood, waiting for a yes. */
 interface PendingImport {
@@ -133,7 +114,7 @@ interface PendingImport {
   counts: BackupCounts;
 }
 
-/** The one line under the rows. `quiet` is "nothing happened", not an alarm. */
+/** The one line under the backup card. `quiet` is "nothing happened", not an alarm. */
 interface Status {
   tone: 'ok' | 'quiet';
   text: string;
@@ -151,13 +132,10 @@ function onThisPhone(): BackupCounts {
   return restorableCounts();
 }
 
-/** The money's settings row: its label and the nav bar's own glyph for it. */
-const MONEY_SYMBOL: SymbolName = 'account_balance_wallet';
-
 interface SettingsHomeScreenProps {
   /** `Finance settings` — the currency, the defaults the section opens on. */
   onOpenMoneySettings: () => void;
-  /** `AI assistant` — the key, the model, the test. */
+  /** `AI coach` — the key, the model, the test. */
   onOpenAiSettings: () => void;
   /** E1: the badge gallery. Only reachable while the Wave 3 switch is on. */
   onOpenAchievements: () => void;
@@ -196,6 +174,8 @@ export function SettingsHomeScreen({
   const [choosingCsv, setChoosingCsv] = useState(false);
   /** A picker is open or a file is being read. Stops a second tap racing it. */
   const [busy, setBusy] = useState(false);
+  /** The custom colours' sheet: the three colours, and `Use custom colours`. */
+  const [customOpen, setCustomOpen] = useState(false);
 
   /**
    * EXPORT and `Back up now` — the same write, into the folder granted ONCE.
@@ -387,7 +367,39 @@ export function SettingsHomeScreen({
     );
   };
 
-  const asking = pending != null || confirmingReset || picking != null || choosingCsv;
+  /**
+   * `Choose backup folder` — the grant on its own, for someone who wants the
+   * copies somewhere else. 3.0 only asked for a folder as a side effect of a
+   * backup that had nowhere to go. A new folder takes over from the old one; if
+   * the automatic backup is on, it writes there soon.
+   */
+  const chooseFolder = async () => {
+    if (busy) return;
+    tap();
+    setBusy(true);
+    setStatus(null);
+    try {
+      const picked = await pickFolder();
+      if (!picked) {
+        setStatus({ tone: 'quiet', text: t('No folder picked.') });
+        return;
+      }
+      useSettings.getState().setAutoBackupFolder(picked);
+      if (useSettings.getState().autoBackupEnabled) requestBackup();
+      setStatus({
+        tone: 'ok',
+        text: t('Backups will go to {folder}.', { folder: folderLabel(picked, language) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const asking = pending != null || confirmingReset || picking != null || choosingCsv || customOpen;
+  const folder =
+    settings.autoBackupFolderUri == null
+      ? null
+      : folderLabel(settings.autoBackupFolderUri, language);
 
   return (
     <View className="flex-1 bg-bg">
@@ -398,253 +410,168 @@ export function SettingsHomeScreen({
 
         <ScrollView
           className="flex-1"
-          contentContainerStyle={{ paddingTop: bars.top + 8, paddingBottom: bars.bottom }}
+          contentContainerStyle={{
+            paddingTop: bars.top + 8,
+            // Clears the 76 dp nav bar and the toast slot above it.
+            paddingBottom: bars.bottom,
+            paddingHorizontal: gutter,
+          }}
           showsVerticalScrollIndicator={false}
           scrollEnabled={!asking}
         >
           {/* APPEARANCE — see the file header for why it leads. */}
-          <Kicker className="mx-lg mb-kicker-gap">{t('Appearance')}</Kicker>
-          <GlassSurface tier="card" radius={radius.card} shadow="e1" flat className="mx-lg">
-            <View style={{ padding: 14 }}>
-              <ThemePreview name={t(themeName(settings.themeId))} />
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={{ marginTop: 14, fontSize: 12.5, letterSpacing: 1.1 }}
-                className="font-semibold uppercase text-ink-faint"
-              >
-                {t('Presets')}
-              </Text>
-              {/* Two columns, as rows of pairs: a flex-wrap grid cannot give
-                  two cards an exact half each with an 8 dp gutter between. */}
-              <View style={{ marginTop: 8, gap: 8 }}>
-                {pairs(THEME_PRESETS).map((pair) => (
-                  <View key={pair[0].id} className="flex-row" style={{ gap: 8 }}>
-                    {pair.map((preset) => (
-                      <PresetCard
-                        key={preset.id}
-                        preset={preset}
-                        selected={settings.themeId === preset.id}
-                        onPress={() => {
-                          if (settings.themeId === preset.id) return;
-                          tap();
-                          settings.setTheme(preset.id);
-                        }}
-                      />
-                    ))}
-                  </View>
-                ))}
-              </View>
-              <CustomCard
-                colors={settings.customColors}
-                selected={settings.themeId === 'custom'}
-                onSelect={() => {
-                  if (settings.themeId === 'custom') return;
+          <SectionHeading title={t('Appearance')} />
+          <Card padding={14} style={{ gap: 12 }}>
+            <ThemePreview name={t(themeName(settings.themeId))} />
+            <View accessibilityRole="radiogroup" accessibilityLabel={t('Theme')} style={{ gap: 6 }}>
+              {rowsOf(THEME_PRESETS, 4).map((row) => (
+                <View key={row[0].id} style={{ flexDirection: 'row', gap: 6 }}>
+                  {row.map((preset) => (
+                    <PresetSwatch
+                      key={preset.id}
+                      preset={preset}
+                      selected={settings.themeId === preset.id}
+                      onPress={() => {
+                        if (settings.themeId === preset.id) return;
+                        tap();
+                        settings.setTheme(preset.id);
+                      }}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+            <View style={{ borderTopWidth: 1, borderTopColor: palette.hairline }}>
+              <ListRow
+                title={t('Custom colours')}
+                leading={<ColourDots colors={settings.customColors} />}
+                value={settings.themeId === 'custom' ? t('In use') : undefined}
+                valueTone="accent"
+                divider={false}
+                onPress={() => {
                   tap();
-                  settings.setTheme('custom');
-                }}
-                onPickDot={(index) => {
-                  tap();
-                  setPicking(index);
+                  setCustomOpen(true);
                 }}
               />
             </View>
-          </GlassSurface>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ marginTop: 8, fontSize: 14, lineHeight: 20 }}
-            className="mx-lg text-ink-faint"
-          >
-            {t(
-              'The three colours tint the buttons, the rings, the lit cards and the light behind every section. The AI button keeps its own colours so it always stands out.',
-            )}
-          </Text>
+          </Card>
 
-          <Kicker className="mx-lg mb-kicker-gap mt-kicker">{t('Finance')}</Kicker>
-          {/* The money's row, behind its section's mark — the same Material
-              Symbol the nav bar draws for it. */}
-          <GlassSurface tier="card" radius={radius.row} shadow="e1" flat className="mx-lg">
-            <SectionRow
-              label={t('Finance settings')}
-              hint={t('What amounts are counted in')}
-              symbol={MONEY_SYMBOL}
-              onPress={onOpenMoneySettings}
-            />
-          </GlassSurface>
-
-          {/* THE ASSISTANT, between the section it reads and the general
-              block. One row, whose second line is the one fact about it that
-              matters — whether a key has passed its test — and a lit dot when
-              it has. */}
-          <Kicker className="mx-lg mb-kicker-gap mt-kicker">{t('AI')}</Kicker>
-          <AiSettingsRow onPress={onOpenAiSettings} />
-
-          {/* WAVE 3's ONE SWITCH (lib/engagement.ts), off by default. Off, the
-              card is this one row and nothing else in the app changes; on, the
-              doors to what it turned on open underneath it. */}
-          <Kicker className="mx-lg mb-kicker-gap mt-kicker">{t('Achievements and levels')}</Kicker>
-          <EngagementCard
+          {/* GENERAL — every row says its current value. */}
+          <SectionHeading title={t('General')} style={{ marginTop: 24 }} />
+          <GeneralCard
+            onOpenMoneySettings={onOpenMoneySettings}
+            onOpenAiSettings={onOpenAiSettings}
             onOpenAchievements={onOpenAchievements}
             onOpenLevel={() => setLevelOpen(true)}
           />
 
-          {/* ----------------------------------------------------------
-              AUTOMATIC BACKUP — the row that makes the one below it optional.
-
-              `lib/backup.ts` says a backup is "the only thing standing between a
-              year of spending and a factory reset", and then made it a button:
-              protection only as good as the user's memory of a screen they have no
-              other reason to open. So it happens on its own — the day's file is
-              rewritten after every change (`hooks/useAutoBackup.ts`) — and this row
-              is the receipt: the AGE of the last copy, in words, because "is it
-              recent enough" is the only question it answers and a date makes the
-              reader do the arithmetic. There is no interval to set any more; a copy
-              that is never behind the phone has nothing to tune.
-
-              It cannot be on without a folder: Android's only durable destination
-              is a granted directory, and the app's own sandbox dies with the app —
-              which is one of the exact events a backup exists to survive. So the
-              row states which of the two facts is missing. */}
-          <Kicker className="mx-lg mb-kicker-gap mt-kicker">{t('Everything, in one file')}</Kicker>
-
-          {/* THE HERO. The one fact on this screen anybody opens it to check —
-              how old the last copy is — at a size nothing else here comes near.
-              A phrase rather than a bare numeral, because "Never" and "Today"
-              are both answers and neither is a number. */}
-          <GlassSurface
-            tier="lit"
-            radius={radius.card}
-            className="mx-lg mb-sm"
-            tint={tint(0.1)}
-            borderColor={tint(0.24)}
-          >
-            <View className="p-[18px]">
-              <Kicker tone="green">{t('Last backup')}</Kicker>
-              <Text
-                maxFontSizeMultiplier={1.3}
-                numberOfLines={1}
-                style={{ fontSize: 28, lineHeight: 32, letterSpacing: -0.8 }}
-                className="mt-xs font-semibold tabular-nums text-ink"
-              >
-                {describeBackupAge(settings.lastBackupAt, undefined, language)}
-              </Text>
-              <Text className="mt-[2px] text-label font-medium text-ink-muted">
-                {!settings.autoBackupEnabled
-                  ? t('Automatic backups are off')
-                  : settings.autoBackupFolderUri == null
-                    ? t('Needs a folder')
-                    : t('After every change')}
-              </Text>
-            </View>
-          </GlassSurface>
-
-          <GlassSurface tier="well" radius={radius.row} flat className="mx-lg">
-            {/* A REAL SWITCH now, with the state in words under the label — it
-                was a row that toggled when tapped, which is a switch nobody could
-                see was one. */}
-            <View className="min-h-[64px] flex-row items-center px-lg py-[10px]">
-              <View className="flex-1 pr-md">
-                <Text className="text-body font-medium text-ink">{t('Back up automatically')}</Text>
-                <Text
-                  numberOfLines={2}
-                  className={[
-                    'mt-[2px] text-label',
-                    settings.autoBackupEnabled && settings.autoBackupFolderUri == null
-                      ? 'text-ink-muted'
-                      : 'text-ink-faint',
-                  ].join(' ')}
-                >
-                  {!settings.autoBackupEnabled
-                    ? t('Off')
-                    : settings.autoBackupFolderUri == null
-                      ? t('Needs a folder')
-                      : `${t('After every change')} · ${folderLabel(settings.autoBackupFolderUri, language)}`}
-                </Text>
-              </View>
-              <Toggle
-                value={settings.autoBackupEnabled}
-                accessibilityLabel={t('Back up automatically')}
-                onChange={(next) => void setAutomatic(next)}
+          {/* BACKUP — the age of the last copy, the button that makes a new one,
+              and the rows that manage where and how. */}
+          <SectionHeading title={t('Backup')} style={{ marginTop: 24 }} />
+          <Card padding={14} style={{ paddingBottom: 0 }}>
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{
+                fontFamily: fonts.ui,
+                fontSize: 13,
+                lineHeight: 18,
+                color: palette.inkMuted,
+              }}
+            >
+              {t('Last backup')}
+            </Text>
+            {/* A phrase rather than a date: "is it recent enough" is the one
+                question this answers, and "Never" and "Today" are answers too. */}
+            <Text
+              maxFontSizeMultiplier={1.3}
+              numberOfLines={1}
+              style={{
+                fontFamily: fonts.numBold,
+                fontSize: 22,
+                lineHeight: 26,
+                color: palette.ink,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {describeBackupAge(settings.lastBackupAt, undefined, language)}
+            </Text>
+            <View style={{ marginTop: 12, marginBottom: 8 }}>
+              <PrimaryButton
+                label={t('Back up now')}
+                accessibilityHint={
+                  folder == null ? t('Asks for a folder first') : t('Saves to {folder}', { folder })
+                }
+                disabled={busy}
+                onPress={() => void saveBackup(t('Backup saved'))}
               />
             </View>
-            <Separator inset={0} />
-            <TextButton
-              label={t('Export everything')}
-              tone="green"
-              onPress={() => void saveBackup(t('Export successful'))}
+            <ListRow
+              title={t('Auto-backup')}
+              subtitle={describeAutoBackup(settings.autoBackupEnabled, folder)}
+              right={
+                <SwitchWithState
+                  value={settings.autoBackupEnabled}
+                  label={t('Auto-backup')}
+                  onChange={(next) => void setAutomatic(next)}
+                />
+              }
             />
-            <Separator inset={0} />
-            <TextButton
-              label={t('Replace everything from a file')}
-              tone="green"
-              onPress={() => void importEverything()}
-            />
-            <Separator inset={0} />
-            {/* Muted: a way to READ the log elsewhere, not a way to keep it. */}
-            <TextButton
-              label={t('Export a spreadsheet (CSV)')}
+            <ListRow title={t('Restore from a file')} onPress={() => void importEverything()} />
+            <ListRow
+              title={t('Export CSV')}
               onPress={() => {
                 tap();
                 setChoosingCsv(true);
               }}
             />
-            <Separator inset={0} />
-          </GlassSurface>
+            <ListRow
+              title={t('Choose backup folder')}
+              value={folder ?? t('None yet')}
+              valueTone="muted"
+              divider={false}
+              onPress={() => void chooseFolder()}
+            />
+          </Card>
 
           {status ? (
             <Text
-              className={[
-                'mx-lg mt-md text-label',
-                status.tone === 'ok' ? 'text-green-bright' : 'text-ink-muted',
-              ].join(' ')}
+              maxFontSizeMultiplier={1.3}
+              style={{
+                marginTop: 10,
+                fontFamily: fonts.ui,
+                fontSize: 13,
+                lineHeight: 18,
+                color: status.tone === 'ok' ? palette.acc : palette.inkMuted,
+              }}
             >
               {status.text}
             </Text>
-          ) : null}
+          ) : (
+            <Text
+              maxFontSizeMultiplier={1.3}
+              style={{
+                marginTop: 10,
+                fontFamily: fonts.ui,
+                fontSize: 13,
+                lineHeight: 18,
+                color: palette.inkMuted,
+              }}
+            >
+              {t('One plain JSON file with everything except the AI key.')}
+            </Text>
+          )}
 
-          <Text className="mx-lg mt-md text-label text-ink-faint">
-            {t(
-              'A backup is plain JSON, so you can read it, keep it anywhere, and move it to another phone. It holds your finance and every setting.',
-            )}{' '}
-            {t('Your AI chats and past chats travel with it too; the AI key never does.')}{' '}
-            <Text className="text-ink-muted">{t('Replace everything')}</Text>{' '}
-            {t(
-              'makes this app look like the file, so export first if there is anything here you would miss. A combined Momentum backup carries every section; this app reads its own part of it.',
-            )}
-          </Text>
-
-          <Text className="mx-lg mt-md text-label text-ink-faint">
-            <Text className="text-ink-muted">{t('Reset every setting')}</Text>{' '}
-            {t(
-              'puts this app’s settings back to their defaults at once. It does not touch a single thing you have logged — not an account, not an amount.',
-            )}
-          </Text>
-
-          {/* THE FOOT OF THE SCREEN (U19): the one action here that cannot be
-              undone is the last thing on the page, muted, and it asks in the
-              danger sheet. A reset should cost a scroll, not a flick. */}
-          <DangerFootAction
-            label={t('Reset every setting')}
-            hint={t('Nothing you have logged is touched.')}
-            onPress={() => setConfirmingReset(true)}
-            className="mx-md mt-xl"
-          />
+          {/* THE FOOT OF THE SCREEN: the one action here that cannot be undone
+              is the last thing on the page, and it asks in the danger sheet. */}
+          <View style={{ marginTop: 20 }}>
+            <DangerTextButton
+              label={t('Reset settings')}
+              accessibilityHint={t('Nothing you have logged is touched.')}
+              onPress={() => setConfirmingReset(true)}
+            />
+          </View>
         </ScrollView>
       </View>
-
-      {/* THE ONE NON-FILLED INSTANCE of the floating slot, and it earns the
-          exception: a maintenance task should not shout in the same voice as
-          `Add expense`. Same coordinates, same geometry, ghost glass. */}
-      {asking ? null : (
-        <FloatingAction
-          label={
-            settings.autoBackupFolderUri == null ? t('Choose a backup folder') : t('Back up now')
-          }
-          round
-          variant="ghost"
-          symbol="cloud_upload"
-          onPress={() => void saveBackup(t('Backup saved'))}
-        />
-      )}
 
       {levelOpen && level ? (
         <LevelSheet
@@ -698,20 +625,61 @@ export function SettingsHomeScreen({
       ) : null}
 
       {choosingCsv ? (
-        <Sheet title={t('Export as a spreadsheet')} onDismiss={() => setChoosingCsv(false)}>
-          <View className="overflow-hidden rounded-surface bg-surface-alt">
-            <ExportRow
-              label={t('Export amounts (CSV)')}
-              detail={t('One row per amount, transfers included.')}
-              onPress={() => void exportCsv()}
+        <Sheet title={t('Export CSV')} onDismiss={() => setChoosingCsv(false)}>
+          <ListRow
+            title={t('Export amounts (CSV)')}
+            subtitle={t('One row per amount. Not a backup: it cannot be restored.')}
+            divider={false}
+            onPress={() => void exportCsv()}
+          />
+          <SheetCancel label={t('Cancel')} onDismiss={() => setChoosingCsv(false)} />
+        </Sheet>
+      ) : null}
+
+      {customOpen ? (
+        <Sheet title={t('Custom colours')} onDismiss={() => setCustomOpen(false)}>
+          {([0, 1, 2] as const).map((index) => (
+            <ListRow
+              key={index}
+              title={t('Colour {n}', { n: index + 1 })}
+              leading={<Swatch color={settings.customColors[index]} />}
+              value={settings.customColors[index].toUpperCase()}
+              valueTone="muted"
+              divider={index < 2}
+              accessibilityHint={t('Opens the colour picker')}
+              onPress={() => {
+                tap();
+                setCustomOpen(false);
+                setPicking(index);
+              }}
             />
-          </View>
-          <Text className="mx-xs mt-md text-label text-ink-faint">
-            {t(
-              'A spreadsheet export is for reading a log in Excel or Google Sheets. It is not a backup and cannot be read back in — only the JSON file restores.',
+          ))}
+          <View style={{ marginTop: 16 }}>
+            {settings.themeId === 'custom' ? (
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{
+                  fontFamily: fonts.ui,
+                  fontSize: 13,
+                  lineHeight: 18,
+                  color: palette.inkMuted,
+                  marginBottom: 4,
+                }}
+              >
+                {t('These colours are in use.')}
+              </Text>
+            ) : (
+              <PrimaryButton
+                label={t('Use custom colours')}
+                onPress={() => {
+                  tap();
+                  settings.setTheme('custom');
+                  setCustomOpen(false);
+                }}
+              />
             )}
-          </Text>
-          <TextButton label={t('Cancel')} onPress={() => setChoosingCsv(false)} />
+            <SheetCancel label={t('Close')} onDismiss={() => setCustomOpen(false)} />
+          </View>
         </Sheet>
       ) : null}
 
@@ -740,95 +708,46 @@ export function SettingsHomeScreen({
 /* Appearance                                                          */
 /* ------------------------------------------------------------------ */
 
-/** One choice in the spreadsheet sheet: what it writes, and what a row of it is. */
-function ExportRow({
-  label,
-  detail,
-  onPress,
-}: {
-  label: string;
-  detail: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}. ${detail}`}
-      style={pressedStyle}
-      className="h-row-lg justify-center px-lg"
-    >
-      <Text className="text-body text-ink">{label}</Text>
-      <Text numberOfLines={1} className="mt-[2px] text-label text-ink-faint">
-        {detail}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** A list in twos, for the two-column preset grid. */
-function pairs<T>(list: readonly T[]): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < list.length; i += 2) out.push(list.slice(i, i + 2));
-  return out;
-}
-
-/** The CSS a designer would write for the current theme — shown, not used. */
-function cssFor(colors: readonly [string, string, string]): string {
-  return `linear-gradient(90deg, ${colors[0]} 0%, ${colors[1]} 50%, ${colors[2]} 100%)`;
-}
-
-/**
- * The live theme as a 96 dp bar: the 90° gradient, the name, and the gradient
- * written out. (A sheen used to cross it every 4 s; it went with the rest of the
- * app's never-ending loops in 2.1.0.)
- */
+/** The live theme as a strip: the 90° gradient with its name on it. */
 function ThemePreview({ name }: { name: string }) {
-  const themeId = useSettings((s) => s.themeId);
-  const custom = useSettings((s) => s.customColors);
   return (
-    <View style={{ height: 96, borderRadius: 18 }}>
+    <View
+      accessibilityLabel={name}
+      style={{ height: 36, borderRadius: radius.inner, overflow: 'hidden' }}
+    >
       <LinearGradient
         {...gradientBar()}
-        style={{
-          flex: 1,
-          borderRadius: 18,
-          overflow: 'hidden',
-          paddingVertical: 14,
-          paddingHorizontal: 16,
-          justifyContent: 'space-between',
-        }}
+        style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 12 }}
       >
-        <View className="flex-row items-center justify-between">
-          <Text
-            maxFontSizeMultiplier={1.3}
-            numberOfLines={1}
-            style={{ flex: 1, fontSize: 19, fontWeight: '600', color: palette.onAcc }}
-          >
-            {name}
-          </Text>
-          <MaterialSymbol name="palette" size={24} color={palette.onAcc} filled />
-        </View>
-        <RunningText
-          text={cssFor(themeColors(themeId, custom))}
+        <Text
           maxFontSizeMultiplier={1.3}
-          fadeColor={FADE_ON.gradient}
-          style={{ fontFamily: 'monospace', fontSize: 12.5, color: palette.onAcc, opacity: 0.88 }}
-        />
+          numberOfLines={1}
+          style={{
+            fontFamily: fonts.uiSemibold,
+            fontSize: 13,
+            lineHeight: 18,
+            color: palette.onAcc,
+          }}
+        >
+          {name}
+        </Text>
       </LinearGradient>
     </View>
   );
 }
 
-/** Behind a preset card's tag: the card's own wash over the outer card glass. */
-const PRESET_FADE = { selected: '#1A1E1D', idle: '#151918' } as const;
+/** How far the selection ring stands off the swatch: page colour, then ink. */
+const RING_GAP = 2;
+const RING = 2;
+const SWATCH = 28;
 
 /**
- * One preset: its own gradient (not the live theme's — that is the point of a
- * swatch), the name, and a running tag. The selected one is outlined in the
- * accent and ticked.
+ * One preset: its own gradient in a circle (not the live theme's — that is the
+ * point of a swatch) and its name under it. Selected is a tick on the swatch
+ * AND a ring round it AND the name in ink at semibold — three cues, so no theme
+ * can make the choice invisible.
  */
-function PresetCard({
+function PresetSwatch({
   preset,
   selected,
   onPress,
@@ -839,349 +758,214 @@ function PresetCard({
 }) {
   const t = useT();
   const name = t(preset.name);
+  const outer = SWATCH + (RING_GAP + RING) * 2;
   return (
-    <BubblePressable
+    <Pressable
       onPress={onPress}
-      radius={16}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${name}. ${t(preset.tag)}`}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected, selected }}
+      accessibilityLabel={name}
       style={(state) => [
         pressedStyle(state),
-        {
-          flex: 1,
-          minWidth: 0,
-          padding: 10,
-          borderRadius: 16,
-          borderWidth: 1.5,
-          borderColor: selected ? palette.acc : 'rgba(236,241,238,0.045)',
-          backgroundColor: selected ? 'rgba(236,241,238,0.06)' : 'rgba(236,241,238,0.028)',
-        },
+        { flex: 1, minWidth: 0, minHeight: 64, alignItems: 'center', gap: 4, paddingTop: 2 },
       ]}
     >
       <View
         style={{
-          height: 36,
-          borderRadius: 12,
+          width: outer,
+          height: outer,
+          borderRadius: outer / 2,
+          borderWidth: RING,
+          borderColor: selected ? palette.ink : 'transparent',
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
       >
         <LinearGradient
           colors={[...preset.colors]}
           locations={[0, 0.5, 1]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={{ flex: 1, borderRadius: 12 }}
-        />
-      </View>
-      <View className="flex-row items-center" style={{ marginTop: 8, gap: 6 }}>
-        <Text
-          maxFontSizeMultiplier={1.3}
-          numberOfLines={1}
-          style={{ flex: 1, fontSize: 14.5, lineHeight: 19 }}
-          className="font-medium text-ink"
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            width: SWATCH,
+            height: SWATCH,
+            borderRadius: SWATCH / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          {name}
-        </Text>
-        {selected ? <Icon name="check" size={16} color={palette.acc} /> : null}
+          {selected ? (
+            <Icon name="check" size={16} color={deriveTheme(preset.colors).onAcc} />
+          ) : null}
+        </LinearGradient>
       </View>
-      <RunningText
-        text={t(preset.tag)}
-        maxFontSizeMultiplier={1.3}
-        fadeColor={selected ? PRESET_FADE.selected : PRESET_FADE.idle}
-        containerStyle={{ marginTop: 1 }}
-        style={{ fontSize: 12.5, lineHeight: 16, color: palette.inkFaint }}
-      />
-    </BubblePressable>
+      <Text
+        maxFontSizeMultiplier={1.2}
+        numberOfLines={2}
+        style={{
+          fontFamily: selected ? fonts.uiSemibold : fonts.uiMedium,
+          fontSize: 12.5,
+          lineHeight: 14,
+          textAlign: 'center',
+          color: selected ? palette.ink : palette.inkMuted,
+        }}
+      >
+        {name}
+      </Text>
+    </Pressable>
   );
 }
 
-/**
- * Custom: three dots that each open the picker, and a strip of the three.
- * Solid accent outline when it is the theme in use; dashed when it is only an
- * offer. Tapping the card itself (not a dot) selects it as it stands.
- */
-function CustomCard({
-  colors,
-  selected,
-  onSelect,
-  onPickDot,
-}: {
-  colors: readonly [string, string, string];
-  selected: boolean;
-  onSelect: () => void;
-  onPickDot: (index: 0 | 1 | 2) => void;
-}) {
-  const t = useT();
+/** Custom's three colours as overlapping dots — the row's leading mark. */
+function ColourDots({ colors }: { colors: readonly [string, string, string] }) {
   return (
-    <BubblePressable
-      onPress={onSelect}
-      radius={16}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${t('Custom')}. ${t('Pick your own three colours')}`}
-      style={(state) => [
-        pressedStyle(state),
-        {
-          marginTop: 8,
-          padding: 12,
-          borderRadius: 16,
-          borderWidth: 1.5,
-          borderStyle: selected ? 'solid' : 'dashed',
-          borderColor: selected ? palette.acc : 'rgba(236,241,238,0.12)',
-          backgroundColor: selected ? 'rgba(236,241,238,0.06)' : 'rgba(236,241,238,0.028)',
-        },
-      ]}
+    <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{ width: 40, flexDirection: 'row', alignItems: 'center' }}
     >
-      <View className="flex-row items-center" style={{ gap: 10 }}>
-        <View className="flex-1" style={{ minWidth: 0 }}>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            numberOfLines={1}
-            style={{ fontSize: 15.5, lineHeight: 20 }}
-            className="font-medium text-ink"
-          >
-            {t('Custom')}
-          </Text>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            numberOfLines={2}
-            style={{ marginTop: 2, fontSize: 13, lineHeight: 17, color: palette.inkFaint }}
-          >
-            {t('Pick your own three colours')}
-          </Text>
-        </View>
-        {([0, 1, 2] as const).map((index) => (
-          <BubblePressable
-            key={index}
-            onPress={() => onPickDot(index)}
-            radius="pill"
-            hitSlop={4}
-            accessibilityRole="button"
-            accessibilityLabel={t('Colour {n}', { n: index + 1 })}
-            style={(state) => [
-              pressedStyle(state),
-              {
-                width: 38,
-                height: 38,
-                borderRadius: radius.pill,
-                backgroundColor: colors[index],
-                borderWidth: 2,
-                borderColor: 'rgba(236,241,238,0.22)',
-              },
-            ]}
-          />
-        ))}
-      </View>
-      <LinearGradient
-        colors={[...colors]}
-        locations={[0, 0.5, 1]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={{ marginTop: 10, height: 30, borderRadius: 10 }}
-      />
-    </BubblePressable>
+      {colors.map((color, index) => (
+        <View
+          key={index}
+          style={{
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            marginLeft: index === 0 ? 0 : -4,
+            backgroundColor: color,
+            borderWidth: 1,
+            borderColor: palette.bg,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** One colour in a 40 dp tile — the custom sheet's leading mark. */
+function Swatch({ color }: { color: string }) {
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: radius.inner,
+        backgroundColor: color,
+        borderWidth: 1,
+        borderColor: soft.outline,
+      }}
+    />
   );
 }
 
 /* ------------------------------------------------------------------ */
+/* General                                                             */
+/* ------------------------------------------------------------------ */
 
 /**
- * The assistant's door. Its dot and its line are the AI's own fixed colours
- * (`tokens.ai`), not the theme's — the footnote above promises the AI keeps
- * its colours so it always stands out, and this row is where that is seen.
+ * `On` / `Off` in words beside the switch: the switch's position is a shape, the
+ * word is the state, and on a theme whose c1 is close to the off wash the shape
+ * alone was hard to read.
  */
-function AiSettingsRow({ onPress }: { onPress: () => void }) {
+function SwitchWithState({
+  value,
+  label,
+  onChange,
+}: {
+  value: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}) {
   const t = useT();
-  const status = useAi((s) => s.status);
-  const ready = status === 'ready';
-  const line = ready
-    ? t('Google Gemini · ready')
-    : status === 'error'
-      ? t('Key failed the test')
-      : t('Not connected');
   return (
-    <GlassSurface tier="card" radius={radius.row} shadow="e1" flat className="mx-lg">
-      <BubblePressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${t('AI coach')}. ${line}`}
-        style={(state) => [
-          pressedStyle(state),
-          {
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingVertical: 14,
-            paddingHorizontal: 16,
-          },
-        ]}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Text
+        maxFontSizeMultiplier={1.3}
+        importantForAccessibility="no"
+        style={{
+          fontFamily: value ? fonts.uiSemibold : fonts.ui,
+          fontSize: 14,
+          lineHeight: 18,
+          color: value ? palette.acc : palette.inkMuted,
+        }}
       >
-        <View style={{ marginRight: 12 }}>
-          <SparkleCircle size={44} />
-        </View>
-        <View className="flex-1 pr-md">
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ fontSize: 17, lineHeight: 22 }}
-            className="font-medium text-ink"
-          >
-            {t('AI coach')}
-          </Text>
-          <View className="mt-[2px] flex-row items-center">
-            {ready ? (
-              <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  marginRight: 6,
-                  backgroundColor: ai.ready,
-                }}
-              />
-            ) : null}
-            <Text
-              maxFontSizeMultiplier={1.3}
-              numberOfLines={1}
-              style={{ fontSize: 13.5, color: ready ? ai.subline[1] : palette.inkFaint }}
-            >
-              {line}
-            </Text>
-          </View>
-        </View>
-        <Icon name="chevron-right" size={18} color={palette.inkFaint} />
-      </BubblePressable>
-    </GlassSurface>
+        {value ? t('On') : t('Off')}
+      </Text>
+      <Toggle value={value} onChange={onChange} accessibilityLabel={label} />
+    </View>
   );
 }
 
 /**
- * The switch, and — only while it is on — the level and the badge door with its
- * count. Both are worked out here (`useLevel`, `useBadges`), which costs nothing
- * with the switch off: the hooks compute nothing then.
- *
- * The level row is new in 3.0.0. Its chip sat under the 2.x landing's greeting,
- * and each app now opens on its own section, where a score would take the first
- * screen's corner — the thing the chip was kept small to avoid. Here it sits
- * beside the switch that turned it on.
+ * The four general rows, and the game layer's two doors while its switch is
+ * on. The level and badge counts are worked out only then (`useLevel`,
+ * `useBadges` compute nothing with the switch off).
  */
-function EngagementCard({
+function GeneralCard({
+  onOpenMoneySettings,
+  onOpenAiSettings,
   onOpenAchievements,
   onOpenLevel,
 }: {
+  onOpenMoneySettings: () => void;
+  onOpenAiSettings: () => void;
   onOpenAchievements: () => void;
   onOpenLevel: () => void;
 }) {
   const t = useT();
   const lang = useLanguage();
+  const currency = useSettings((s) => s.currencyCode);
+  const interval = useSettings((s) => s.moneyDefaultInterval);
+  const direction = useSettings((s) => s.moneyDefaultDirection);
   const on = useSettings((s) => engagementOn(s));
   const setEngagement = useSettings((s) => s.setEngagement);
+  const aiStatus = describeAiStatus(useAi((s) => s.status));
   const view = engagementView(on);
   const badges = useBadges();
   const level = useLevel();
+  const showLevel = view.level && level != null;
   return (
-    <GlassSurface tier="well" radius={radius.row} flat className="mx-lg">
-      <SwitchRow
-        label={t('Achievements and levels')}
-        hint={t('Off by default. Quiet badges and levels, worked out from your logs.')}
-        value={on}
-        onChange={setEngagement}
+    <Card padding={14} style={{ paddingVertical: 2 }}>
+      <ListRow title={t('Currency')} icon="wallet" value={currency} onPress={onOpenMoneySettings} />
+      <ListRow
+        title={t('Opens on')}
+        icon="calendar"
+        value={describeOpensOn(interval, direction)}
+        valueTone="muted"
+        onPress={onOpenMoneySettings}
       />
-      {view.level && level ? (
-        <>
-          <Separator inset={0} />
-          <SectionRow
-            label={t('Level {n}', { n: level.progress.level })}
-            hint={`${formatValue(level.progress.xp)} ${describeNextLevel(level.progress, lang)}`}
-            symbol="center_focus_strong"
-            onPress={onOpenLevel}
-          />
-        </>
+      {/* The AI's own mark, never the theme's — see `AiOrb`. */}
+      <ListRow
+        title={t('AI coach')}
+        leading={<AiOrb size={40} glyph={18} />}
+        value={aiStatus.text}
+        valueTone={aiStatus.tone}
+        onPress={onOpenAiSettings}
+      />
+      <ListRow
+        title={t('Achievements')}
+        icon="flame"
+        divider={showLevel || view.badges}
+        right={<SwitchWithState value={on} label={t('Achievements')} onChange={setEngagement} />}
+      />
+      {showLevel && level ? (
+        <ListRow
+          title={t('Level {n}', { n: level.progress.level })}
+          subtitle={`${formatValue(level.progress.xp)} ${describeNextLevel(level.progress, lang)}`}
+          divider={view.badges}
+          onPress={onOpenLevel}
+        />
       ) : null}
       {view.badges ? (
-        <>
-          <Separator inset={0} />
-          <SectionRow
-            label={t('Badges')}
-            hint={describeGallery(badges, lang)}
-            symbol="task_alt"
-            onPress={onOpenAchievements}
-          />
-        </>
+        <ListRow
+          title={t('Badges')}
+          subtitle={describeGallery(badges, lang)}
+          divider={false}
+          onPress={onOpenAchievements}
+        />
       ) : null}
-    </GlassSurface>
-  );
-}
-
-/**
- * A door, as a row of a card: the app's section row, and the badge gallery's.
- *
- * The leading tile is the section's own Material Symbol in a 40 dp lit square —
- * the glyph the nav bar draws for it — so the row reads as the app's section
- * rather than as one more setting. A door inside a section does not get one;
- * there is nothing for it to be a mark of.
- */
-function SectionRow({
-  label,
-  hint,
-  symbol,
-  onPress,
-}: {
-  label: string;
-  hint: string;
-  symbol: SymbolName;
-  onPress: () => void;
-}) {
-  return (
-    <View>
-      <BubblePressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}. ${hint}`}
-        style={(state) => [
-          pressedStyle(state),
-          {
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingVertical: 14,
-            paddingHorizontal: 16,
-          },
-        ]}
-      >
-        <View
-          style={{
-            height: 40,
-            width: 40,
-            marginRight: 12,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 13,
-            overflow: 'hidden',
-            borderWidth: 1,
-            borderColor: tint(0.24),
-            backgroundColor: tint(0.16),
-          }}
-        >
-          <SpecularEdge color="rgba(236,241,238,0.12)" radius={13} />
-          <MaterialSymbol name={symbol} size={22} color={palette.acc} filled />
-        </View>
-        <View className="flex-1 pr-md" style={{ minWidth: 0 }}>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            numberOfLines={1}
-            style={{ fontSize: 17, lineHeight: 22 }}
-            className="font-medium text-ink"
-          >
-            {label}
-          </Text>
-          <RunningText
-            text={hint}
-            maxFontSizeMultiplier={1.3}
-            fadeColor={FADE_ON.card}
-            containerStyle={{ marginTop: 2 }}
-            style={{ fontSize: 13.5, lineHeight: 18, color: palette.inkFaint }}
-          />
-        </View>
-        <Icon name="chevron-right" size={18} color={palette.inkFaint} />
-      </BubblePressable>
-    </View>
+    </Card>
   );
 }

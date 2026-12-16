@@ -31,15 +31,27 @@
 
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { Pressable } from './Pressable';
 
-import { Icon } from './Icon';
+import { SecondaryButton } from './buttons';
 import { BubblePressable } from './bubbles';
 import { pressedStyle } from './motion';
-import { dayKey, formatMonth, parseDay, weekdayIndex, weekdayInitials } from '../lib/days';
+import {
+  dayKey,
+  formatMonth,
+  monthNames,
+  parseDay,
+  weekdayIndex,
+  weekdayInitials,
+} from '../lib/days';
 import { tap } from '../lib/feedback';
 import { useLanguage, useT } from '../hooks/useT';
-import { palette } from '../theme/tokens';
+import { fonts, palette, typeScale } from '../theme/tokens';
+
+/** `Nov` — a neighbouring month's name, for the button that goes there. */
+function shortName(year: number, month: number): string {
+  const at = new Date(year, month, 1);
+  return (monthNames()[at.getMonth()] ?? '').slice(0, 3);
+}
 
 interface DayPickerProps {
   /** The day currently chosen, `YYYY-MM-DD`. */
@@ -77,37 +89,36 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
 
   return (
     <View>
-      <View className="flex-row items-center justify-center">
-        <Pressable
-          onPress={() => step(-1)}
-          hitSlop={12}
-          accessibilityRole="button"
+      {/* The month's neighbours are NAMED on their buttons (`‹ Nov`, `Jan ›`):
+          3.1 gives every button a word, and the word is the answer to "where
+          does this go". */}
+      <View className="flex-row items-center justify-between">
+        <SecondaryButton
+          label={shortName(cursor.year, cursor.month - 1)}
+          icon="chevron-left"
           accessibilityLabel={t('The month before')}
-          style={pressedStyle}
-          className="h-hit w-[32px] items-center justify-center"
+          onPress={() => step(-1)}
+        />
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={[typeScale.h2, { color: palette.ink, fontVariant: ['tabular-nums'] }]}
         >
-          <Icon name="chevron-left" size={18} color={palette.inkMuted} />
-        </Pressable>
-        <Text className="mx-lg text-body font-medium tabular-nums text-ink">
           {formatMonth(cursor.year, cursor.month, lang)}
         </Text>
-        <Pressable
-          onPress={() => step(1)}
-          hitSlop={12}
-          accessibilityRole="button"
+        <SecondaryButton
+          label={shortName(cursor.year, cursor.month + 1)}
+          icon="chevron-right"
           accessibilityLabel={t('The month after')}
-          style={pressedStyle}
-          className="h-hit w-[32px] items-center justify-center"
-        >
-          <Icon name="chevron-right" size={18} color={palette.inkMuted} />
-        </Pressable>
+          onPress={() => step(1)}
+        />
       </View>
 
       <View className="mt-sm flex-row">
         {weekdayInitials(lang).map((initial, index) => (
           <Text
             key={`${initial}${index}`}
-            className="flex-1 text-center text-micro font-semibold text-ink-faint"
+            maxFontSizeMultiplier={1.2}
+            style={[typeScale.micro, { flex: 1, textAlign: 'center', color: palette.inkMuted }]}
           >
             {initial}
           </Text>
@@ -173,15 +184,15 @@ function Cell({
         ].join(' ')}
       >
         <Text
-          className={[
-            'text-label tabular-nums',
-            selected
-              ? // On the c2 fill: `onAcc`, since ink vanishes on a light theme's c2.
-                'font-semibold text-on-acc'
-              : isToday
-                ? 'text-green-bright'
-                : 'text-ink-muted',
-          ].join(' ')}
+          maxFontSizeMultiplier={1.2}
+          style={{
+            fontFamily: selected ? fonts.numBold : fonts.num,
+            fontSize: 14,
+            lineHeight: 18,
+            fontVariant: ['tabular-nums'],
+            // On the c2 fill: `onAcc`, since ink vanishes on a light theme's c2.
+            color: selected ? palette.onAcc : isToday ? palette.acc : palette.inkSoft,
+          }}
         >
           {number}
         </Text>

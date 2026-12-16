@@ -1,37 +1,37 @@
 /**
- * AiChangesCard — suggested SETTINGS changes, in the chat, waiting for a tap.
+ * AiChangesCard — a suggested change, in the chat, waiting for a tap (3.1).
  *
- *   ╭────────────────────────────────────────────╮
- *   │ SUGGESTED CHANGES                  Applied │
- *   │ Pull-up                                    │
- *   │ Rep ladder max            ~~12~~ → 14      │
- *   │ Settings                                   │
- *   │ Rest between sets       ~~2:00~~ → 1:30    │
- *   │ You hit 12 on every set for two weeks…     │
- *   │ (  Discard  )      (  ✓ Apply changes  )   │
+ *   ╭ lit card ──────────────────────────────────╮
+ *   │ Suggested changes                  Applied │
+ *   │ Fun                                        │
+ *   │ Monthly budget          ~~—~~ → 6,000 AMD  │
+ *   │ You spent 11,200 there in November.        │
+ *   │ ( ✓ Apply )   Discard                      │
  *   ╰────────────────────────────────────────────╯
  *
- * The same contract as `AiSequenceCard`: the model SUGGESTS, nothing is written
- * until `Apply changes`, and the shell's toast carries an Undo. Applied whole —
- * the fields each have their own editor already, and a card that let rows be
- * ticked off one by one would be a second, worse editor for all of them.
+ * The model SUGGESTS; nothing is written until `Apply`, and the shell's toast
+ * carries an Undo. Applied whole — every field has its own editor already, and a
+ * card that let rows be ticked off one by one would be a second, worse editor.
+ *
+ * 3.1: the card is the one lit card in the thread (the theme's c2 at 6% with a
+ * 32% edge), `Apply` is an accent outlined pill with a tick and `Discard` a bare
+ * muted word — 3.0 made Apply a full gradient pill, which spent the screen's
+ * loudest colour on a card that may be one of several in a long chat; the
+ * composer's `Send` is the gradient here.
  *
  * The rows are the ones STORED with the message (`describeChanges` ran when the
  * answer arrived), not recomputed here: after Apply the stores hold the new
  * values, and a `from` read now would say `1:30 → 1:30`. An empty `from` — a new
- * task, a first budget — draws only the new value rather than a struck-out blank.
+ * budget — draws only the new value rather than a struck-out blank.
  */
 
 import { Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
-import { BubblePressable } from './bubbles';
-import { GlassSurface, SpecularEdge } from './glass';
+import { SecondaryButton, TextButton } from './buttons';
 import { Icon } from './Icon';
-import { pressedStyle } from './motion';
 import { useT } from '../hooks/useT';
 import type { ChangesChatBlock } from '../state/aiStore';
-import { gradientFill, palette, radius, specularHeavy } from '../theme/tokens';
+import { fonts, palette, radius, soft, tint } from '../theme/tokens';
 
 export function AiChangesCard({
   block,
@@ -44,132 +44,165 @@ export function AiChangesCard({
 }) {
   const t = useT();
   const pending = block.status === 'pending';
+  const discarded = block.status === 'discarded';
 
   return (
-    <View style={block.status === 'discarded' ? { opacity: 0.6 } : undefined}>
-      <GlassSurface
-        tier={block.status === 'discarded' ? 'well' : 'lit'}
-        radius={radius.card}
-        glow={pending ? 'hero' : 'none'}
-        shadow={pending ? 'e2' : 'none'}
-        flat
-      >
-        <View style={{ padding: 16 }}>
-          <View className="flex-row items-center">
+    <View
+      accessibilityLabel={t('Suggested changes')}
+      style={{
+        gap: 12,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: discarded ? soft.edge : tint(0.32),
+        backgroundColor: discarded ? soft.fill : tint(0.06),
+        opacity: discarded ? 0.6 : 1,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          accessibilityRole="header"
+          style={{
+            flex: 1,
+            fontFamily: fonts.uiSemibold,
+            fontSize: 16,
+            lineHeight: 22,
+            color: palette.ink,
+          }}
+        >
+          {t('Suggested changes')}
+        </Text>
+        {block.status === 'accepted' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon name="check" size={14} color={palette.acc} />
+            <Text
+              style={{
+                fontFamily: fonts.uiSemibold,
+                fontSize: 13,
+                lineHeight: 18,
+                color: palette.acc,
+              }}
+            >
+              {t('Applied')}
+            </Text>
+          </View>
+        ) : discarded ? (
+          <Text
+            style={{
+              fontFamily: fonts.uiMedium,
+              fontSize: 13,
+              lineHeight: 18,
+              color: palette.inkMuted,
+            }}
+          >
+            {t('Discarded')}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={{ gap: 10 }}>
+        {block.rows.map((row, index) => (
+          <View key={`${index}-${row.subject}-${row.label}`}>
             <Text
               numberOfLines={1}
-              style={{ letterSpacing: 1.2 }}
-              className="flex-1 text-micro font-semibold uppercase text-green-bright"
+              maxFontSizeMultiplier={1.3}
+              style={{
+                fontFamily: fonts.ui,
+                fontSize: 12.5,
+                lineHeight: 16,
+                color: palette.inkMuted,
+              }}
             >
-              {t('Suggested changes')}
+              {row.subject}
             </Text>
-            {block.status === 'accepted' ? (
-              <View className="flex-row items-center">
-                <Icon name="check" size={13} color={palette.greenBright} />
-                <Text className="ml-xs text-label font-semibold text-green-bright">
-                  {t('Applied')}
-                </Text>
-              </View>
-            ) : block.status === 'discarded' ? (
-              <Text className="text-label font-medium text-ink-faint">{t('Discarded')}</Text>
-            ) : null}
-          </View>
-
-          <View className="mt-md" style={{ gap: 10 }}>
-            {block.rows.map((row, index) => (
-              <View key={`${index}-${row.subject}-${row.label}`}>
-                <Text numberOfLines={1} className="text-micro text-ink-faint">
-                  {row.subject}
-                </Text>
-                <View className="flex-row items-center" style={{ gap: 8 }}>
-                  <Text numberOfLines={1} className="flex-1 text-label font-medium text-ink">
-                    {row.label}
-                  </Text>
-                  <View className="flex-row items-center" style={{ flexShrink: 1 }}>
-                    {row.from ? (
-                      <>
-                        <Text
-                          numberOfLines={1}
-                          style={{ textDecorationLine: 'line-through', flexShrink: 1 }}
-                          className="text-label tabular-nums text-ink-faint"
-                        >
-                          {row.from}
-                        </Text>
-                        <Text className="mx-xs text-label text-ink-faint">→</Text>
-                      </>
-                    ) : null}
-                    <Text
-                      numberOfLines={1}
-                      style={{ flexShrink: 1 }}
-                      className="text-label font-semibold tabular-nums text-green-bright"
-                    >
-                      {row.to}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
-
-          {block.why ? (
-            <Text className="mt-md text-label text-ink-muted" style={{ lineHeight: 19 }}>
-              {block.why}
-            </Text>
-          ) : null}
-
-          {pending ? (
-            <View className="mt-md flex-row" style={{ gap: 10 }}>
-              <BubblePressable
-                onPress={onDiscard}
-                radius="pill"
-                accessibilityRole="button"
-                accessibilityLabel={t('Discard')}
-                style={(state) => [
-                  pressedStyle(state),
-                  {
-                    flex: 1,
-                    height: 44,
-                    borderRadius: radius.pill,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderWidth: 1,
-                    borderColor: 'rgba(236,241,238,0.10)',
-                    backgroundColor: 'rgba(236,241,238,0.07)',
-                  },
-                ]}
-              >
-                <Text className="text-label font-medium text-ink-muted">{t('Discard')}</Text>
-              </BubblePressable>
-              <BubblePressable
-                onPress={onApply}
-                radius="pill"
-                bubbleColor={palette.ink}
-                accessibilityRole="button"
-                accessibilityLabel={t('Apply changes')}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.3}
                 style={{
                   flex: 1,
-                  height: 44,
-                  borderRadius: radius.pill,
-                  overflow: 'hidden',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  fontFamily: fonts.uiMedium,
+                  fontSize: 14,
+                  lineHeight: 20,
+                  color: palette.ink,
                 }}
               >
-                <LinearGradient
-                  {...gradientFill()}
-                  style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                />
-                <SpecularEdge color={specularHeavy} radius={radius.pill} />
-                <Icon name="check" size={14} color={palette.onAcc} />
-                <Text numberOfLines={1} className="ml-xs text-label font-semibold text-on-acc">
-                  {t('Apply changes')}
+                {row.label}
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+                {row.from ? (
+                  <>
+                    <Text
+                      numberOfLines={1}
+                      maxFontSizeMultiplier={1.3}
+                      style={{
+                        flexShrink: 1,
+                        textDecorationLine: 'line-through',
+                        fontFamily: fonts.num,
+                        fontSize: 14,
+                        lineHeight: 20,
+                        fontVariant: ['tabular-nums'],
+                        color: palette.inkFaint,
+                      }}
+                    >
+                      {row.from}
+                    </Text>
+                    <Text
+                      style={{
+                        marginHorizontal: 4,
+                        fontFamily: fonts.ui,
+                        fontSize: 14,
+                        color: palette.inkFaint,
+                      }}
+                    >
+                      →
+                    </Text>
+                  </>
+                ) : null}
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    flexShrink: 1,
+                    fontFamily: fonts.numBold,
+                    fontSize: 14,
+                    lineHeight: 20,
+                    fontVariant: ['tabular-nums'],
+                    color: palette.acc,
+                  }}
+                >
+                  {row.to}
                 </Text>
-              </BubblePressable>
+              </View>
             </View>
-          ) : null}
+          </View>
+        ))}
+      </View>
+
+      {block.why ? (
+        <Text
+          maxFontSizeMultiplier={1.3}
+          style={{ fontFamily: fonts.ui, fontSize: 13, lineHeight: 18, color: palette.inkMuted }}
+        >
+          {block.why}
+        </Text>
+      ) : null}
+
+      {pending ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <SecondaryButton
+            label={t('Apply')}
+            icon="check"
+            tone="accent"
+            accessibilityLabel={t('Apply changes')}
+            onPress={onApply}
+          />
+          <TextButton label={t('Discard')} onPress={onDiscard} />
         </View>
-      </GlassSurface>
+      ) : null}
     </View>
   );
 }

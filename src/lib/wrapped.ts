@@ -200,7 +200,7 @@ export function wrappedCards(stats: WrappedStats, words: WrappedWords): WrappedC
     kicker: periodLabel(stats.period, lang),
     big: t(yearly ? 'Your year' : 'Your month', lang),
     unit: '',
-    line: `${formatValue(n)} ${plural(n, lang, { one: t('amount', lang), few: 'суммы', many: t('amounts', lang) })}.`,
+    line: `${formatValue(n)} ${plural(n, lang, { one: t('amount', lang), many: t('amounts', lang) })}.`,
     sub: t('Tap the right side to step through.', lang),
   });
 
@@ -263,7 +263,6 @@ export function wrappedEntry(
       : formatMonth(period.year, period.month, lang).split(' ')[0];
   const cards = `${cardCount} ${plural(cardCount, lang, {
     one: t('card', lang),
-    few: 'карточки',
     many: t('cards', lang),
   })}`;
   return {

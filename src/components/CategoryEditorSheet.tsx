@@ -9,6 +9,10 @@
  *   │ ╭────────────── Save ──────────────────╮   │
  *   ╰────────────────────────────────────────────╯
  *
+ * Both fields carry a visible label above them (3.1: every input says what it
+ * is), and `Save` is greyed until there is a name rather than pressable into
+ * nothing.
+ *
  * The glyph is the ONLY picture in the app, and it is the user's — a keyboard
  * emoji, typed into a one-character field. A shipped icon set would need a
  * picker, a search, and an opinion about what "Charity" looks like; a category
@@ -18,7 +22,8 @@
  * There is no colour to pick. Categories are not colour-coded — see
  * `tailwind.config.js` — so the glyph is doing the work a colour chip would do
  * in another app, which is why it gets a 56-square of its own rather than
- * sitting inside the name field.
+ * sitting inside the name field. On screen it is called the `Icon`: "glyph" is
+ * this file's word, not the user's.
  *
  * The money screen's SUBSECTIONS are a glyph and a name too, so they arrive here
  * rather than at a second sheet that would be this one with two words changed.
@@ -32,14 +37,15 @@
  */
 
 import { useState, type ReactNode } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View, type TextStyle } from 'react-native';
 
 import { useRevealOnFocus } from './KeyboardAware';
 import { Sheet, SheetCancel } from './Sheet';
-import { FieldWell, PrimaryButton } from './primitives';
+import { PrimaryButton } from './buttons';
+import { FieldWell } from './primitives';
 import { useT } from '../hooks/useT';
 import { lastGlyph } from '../lib/glyph';
-import { palette } from '../theme/tokens';
+import { fonts, palette, soft, typeScale } from '../theme/tokens';
 
 interface CategoryEditorSheetProps {
   title: string;
@@ -67,27 +73,32 @@ export function CategoryEditorSheet({
 
   return (
     <Sheet title={title} onDismiss={onDismiss}>
-      <View className="flex-row">
-        <View
-          className="h-row w-row items-center justify-center rounded-[18px] border"
-          style={{
-            backgroundColor: 'rgba(236,241,238,0.04)',
-            borderColor: 'rgba(236,241,238,0.10)',
-          }}
-        >
-          <TextInput
-            value={glyph}
-            onChangeText={(text) => setGlyph(lastGlyph(text))}
-            placeholder="🙂"
-            placeholderTextColor={palette.inkFaint}
-            cursorColor={palette.greenBright}
-            selectionColor={palette.greenBright}
-            onFocus={reveal}
-            accessibilityLabel={t('Glyph')}
-            className="w-full text-center text-[22px] text-ink"
-          />
+      <View className="flex-row" style={{ gap: 12 }}>
+        <View style={{ gap: 6 }}>
+          <Text maxFontSizeMultiplier={1.3} style={LABEL}>
+            {t('Icon')}
+          </Text>
+          <View
+            className="h-row w-row items-center justify-center rounded-[14px] border"
+            style={{ backgroundColor: soft.fillStrong, borderColor: soft.edge }}
+          >
+            <TextInput
+              value={glyph}
+              onChangeText={(text) => setGlyph(lastGlyph(text))}
+              placeholder="🙂"
+              placeholderTextColor={palette.inkFaint}
+              cursorColor={palette.greenBright}
+              selectionColor={palette.greenBright}
+              onFocus={reveal}
+              accessibilityLabel={t('Icon, one emoji')}
+              className="w-full text-center text-[22px] text-ink"
+            />
+          </View>
         </View>
-        <View className="ml-md flex-1">
+        <View className="flex-1" style={{ gap: 6 }}>
+          <Text maxFontSizeMultiplier={1.3} style={LABEL}>
+            {t('Name')}
+          </Text>
           <FieldWell
             value={name}
             size="body"
@@ -101,12 +112,15 @@ export function CategoryEditorSheet({
       </View>
 
       {savable ? null : (
-        <Text className="mt-sm text-label text-ink-faint">{t('Give it a name.')}</Text>
+        <Text maxFontSizeMultiplier={1.3} style={[LABEL, { marginTop: 8 }]}>
+          {t('Give it a name.')}
+        </Text>
       )}
 
       <View className="mt-xl">
         <PrimaryButton
           label={t('Save')}
+          disabled={!savable}
           onPress={() => {
             if (savable) onSave(name.trim(), glyph.trim());
           }}
@@ -117,3 +131,6 @@ export function CategoryEditorSheet({
     </Sheet>
   );
 }
+
+/** A field's visible label: 13 px muted, above the field it names. */
+const LABEL: TextStyle = { ...typeScale.label, fontFamily: fonts.ui, color: palette.inkMuted };

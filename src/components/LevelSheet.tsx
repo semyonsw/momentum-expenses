@@ -28,7 +28,7 @@ import { Text, View } from 'react-native';
 import { Pressable } from './Pressable';
 
 import { SheetCancel, SheetFrame } from './Sheet';
-import { PrimaryButton } from './primitives';
+import { SecondaryButton } from './buttons';
 import { pressedStyle } from './motion';
 import { useLanguage, useT } from '../hooks/useT';
 import { formatValue } from '../lib/money';
@@ -67,7 +67,7 @@ export function LevelChip({ progress, onPress }: { progress: LevelProgress; onPr
       <Text
         maxFontSizeMultiplier={1.3}
         style={{ fontSize: 13, color: palette.acc }}
-        className="font-semibold tabular-nums"
+        className="font-num-bold tabular-nums"
       >
         {t('Lv {n}', { n: progress.level })}
       </Text>
@@ -107,7 +107,7 @@ export function LevelSheet({
       <Text
         maxFontSizeMultiplier={1.3}
         style={{ fontSize: 12.5, letterSpacing: 1.1, color: palette.acc }}
-        className="font-semibold uppercase"
+        className="font-ui-semibold uppercase"
       >
         {t('Level {n}', { n: progress.level })}
       </Text>
@@ -115,11 +115,11 @@ export function LevelSheet({
         <Text
           maxFontSizeMultiplier={1.3}
           style={{ fontSize: 40, lineHeight: 46, letterSpacing: -1 }}
-          className="font-semibold tabular-nums text-ink"
+          className="font-num-bold tabular-nums text-ink"
         >
           {formatValue(progress.xp)}
         </Text>
-        <Text maxFontSizeMultiplier={1.3} className="flex-1 text-label text-ink-muted">
+        <Text maxFontSizeMultiplier={1.3} className="flex-1 font-ui text-caption text-ink-muted">
           {describeNextLevel(progress, lang)}
         </Text>
       </View>
@@ -138,7 +138,7 @@ export function LevelSheet({
       <Text
         maxFontSizeMultiplier={1.3}
         style={{ marginTop: 22, fontSize: 12.5, letterSpacing: 1.1 }}
-        className="font-semibold uppercase text-ink-faint"
+        className="font-ui-semibold uppercase text-ink-faint"
       >
         {t('How XP is earned')}
       </Text>
@@ -154,11 +154,11 @@ export function LevelSheet({
             }}
           >
             <View className="flex-1 pr-md">
-              <Text maxFontSizeMultiplier={1.3} className="text-body text-ink">
+              <Text maxFontSizeMultiplier={1.3} className="font-ui text-copy text-ink">
                 {t(line.label)}
               </Text>
               {line.count > 0 ? (
-                <Text maxFontSizeMultiplier={1.3} className="text-micro text-ink-faint">
+                <Text maxFontSizeMultiplier={1.3} className="font-ui text-tiny text-ink-muted">
                   {t('{n} so far', { n: `${formatValue(line.xp)} ${t('XP')}` })}
                 </Text>
               ) : null}
@@ -166,19 +166,19 @@ export function LevelSheet({
             <Text
               maxFontSizeMultiplier={1.3}
               style={{ color: palette.acc }}
-              className="text-body font-semibold tabular-nums"
+              className="font-num-bold text-copy tabular-nums"
             >
               {`+${line.each}`}
             </Text>
           </View>
         ))}
       </View>
-      <Text maxFontSizeMultiplier={1.3} className="mt-sm text-label text-ink-faint">
+      <Text maxFontSizeMultiplier={1.3} className="mt-sm font-ui text-caption text-ink-muted">
         {t('XP only goes up. A missed day earns nothing and takes nothing.')}
       </Text>
 
       <View className="mt-lg">
-        <PrimaryButton label={t('Badges')} variant="ghost" onPress={onOpenBadges} />
+        <SecondaryButton label={t('Badges')} size="large" fullWidth onPress={onOpenBadges} />
         <SheetCancel label={t('Close')} onDismiss={onDismiss} />
       </View>
     </SheetFrame>

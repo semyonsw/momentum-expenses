@@ -29,7 +29,7 @@
  * rest day would be the same lie the bar told.
  */
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, {
   Easing,
@@ -39,10 +39,10 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 
 import { useMotionScale } from '../hooks/useMotionScale';
-import { motion, palette } from '../theme/tokens';
+import { gradientFill, motion, palette } from '../theme/tokens';
 
 /*
  * `ReduceMotion.Never` on every timing here: Reanimated follows Android's
@@ -70,6 +70,13 @@ interface ProgressRingProps {
   color?: string;
   /** The track under it. `greenDim` unless said otherwise. */
   trackColor?: string;
+  /**
+   * Stroke the arc with the theme's c1 → c2 → c3 gradient instead of one colour
+   * (3.1, a savings goal's 112 dp ring — the one ring on its card, big enough
+   * for the hues to read). Ignored when `color` is given: coral is a verdict and
+   * is never blended.
+   */
+  gradient?: boolean;
 }
 
 /**
@@ -87,7 +94,12 @@ export function ProgressRing({
   children,
   color,
   trackColor,
+  gradient = false,
 }: ProgressRingProps) {
+  // Per instance: two gradient rings on one screen must not share one `<Defs>` id.
+  const gradientId = `ring-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const drawGradient = gradient && color === undefined;
+  const fill = gradientFill();
   const clamped = Math.max(0, Math.min(1, fraction));
   const radius = (size - stroke) / 2;
   const length = 2 * Math.PI * radius;
@@ -116,6 +128,15 @@ export function ProgressRing({
         // round from the top and not from three o'clock.
         style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}
       >
+        {drawGradient ? (
+          <Defs>
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+              {fill.colors.map((stop, index) => (
+                <Stop key={index} offset={fill.locations[index]} stopColor={stop} />
+              ))}
+            </LinearGradient>
+          </Defs>
+        ) : null}
         <Circle
           cx={size / 2}
           cy={size / 2}
@@ -129,7 +150,7 @@ export function ProgressRing({
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke={color ?? palette.greenBright}
+          stroke={drawGradient ? `url(#${gradientId})` : (color ?? palette.greenBright)}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={length}

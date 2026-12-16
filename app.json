@@ -2,7 +2,7 @@
   "expo": {
     "name": "Expenses",
     "slug": "momentum-app",
-    "version": "3.0.2",
+    "version": "3.1.0",
     "orientation": "portrait",
     "scheme": "momentumexpenses",
     "platforms": [
@@ -22,7 +22,7 @@
     ],
     "android": {
       "package": "com.semyonsw.momentum.expenses",
-      "versionCode": 79,
+      "versionCode": 80,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#060807"

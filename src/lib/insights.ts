@@ -146,15 +146,14 @@ export interface InsightCard {
   sample: string;
 }
 
-/** A counted noun in both languages: "52 weekend days" / "52 выходных дня". */
-function counted(n: number, lang: Language, one: string, many: string, ruFew: string): string {
-  return t(plural(n, lang, { one, few: ruFew, many }), lang, { n });
+/** A counted noun: "52 weekend days". */
+function counted(n: number, lang: Language, one: string, many: string): string {
+  return t(plural(n, lang, { one, many }), lang, { n });
 }
 
 const weekendDays = (n: number, lang: Language) =>
-  counted(n, lang, '{n} weekend day', '{n} weekend days', '{n} выходных дня');
-const weekdays = (n: number, lang: Language) =>
-  counted(n, lang, '{n} weekday', '{n} weekdays', '{n} будних дня');
+  counted(n, lang, '{n} weekend day', '{n} weekend days');
+const weekdays = (n: number, lang: Language) => counted(n, lang, '{n} weekday', '{n} weekdays');
 
 export function describeInsight(
   insight: Insight,

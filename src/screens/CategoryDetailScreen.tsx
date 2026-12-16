@@ -1,96 +1,111 @@
 /**
- * CategoryDetailScreen — one category, one window, every amount in it.
+ * CategoryDetailScreen — one category, one account, one window, every amount in it.
  *
  *   ┌──────────────────────────────────────────────┐
- *   │ ‹ Money                                      │
- *   │ Transport                                    │
- *   │ 💵 Cash · September 2026 · 10,300 AMD        │
- *   │ ┌────┐ ┌───────────────────────────────────┐ │
- *   │ │ 🚌 │ │ Transport                         │ │
- *   │ └────┘ └───────────────────────────────────┘ │
- *   │ 7 AMOUNTS                                    │
- *   │ │ 400 AMD                                 › │ │
- *   │ │ 12 September · taxi to the gym            │ │
- *   │ │ 6,000 AMD                               › │ │
- *   │ │ September 2026 · whole month · metro pass │ │
- *   │ + Add to this category                       │
- *   │ DANGER ZONE ┌ Archive  Hide it. History… ┐  │
+ *   │ ‹ Back                            (⋯ More)   │  ← rename / icon / archive
+ *   │ [🚌] Transport                               │
+ *   │      Cash · December 2026                    │
+ *   │ 10,300 AMD spent                             │
+ *   │ ┌──────────────────────────────────────────┐ │
+ *   │ │ ▁ ▂ █ ▃ ▆ ▅      six months, this one lit│ │
+ *   │ │ Jul Aug Sep Oct Nov Dec                  │ │
+ *   │ │ No monthly budget          (Set budget)  │ │
+ *   │ └──────────────────────────────────────────┘ │
+ *   │ Amounts                       5 amounts      │
+ *   │ All month  Metro pass            6,000  ›    │
+ *   │ 12 Dec     Taxi to the gym         400  ›    │
+ *   │ ╭──────── + Add expense to Transport ───────╮│  ← the one primary, at the foot
  *   └──────────────────────────────────────────────┘
  *
- * ── THE RENAME IS INLINE, BECAUSE IT IS THE WHOLE EDITOR ──────────────────
+ * ── RENAME AND ARCHIVE MOVED BEHIND `More` ────────────────────────────────
  *
- * A category is a glyph and a name. There is nothing else to edit, so there is
- * nothing for an edit screen to hold, and a sheet that appears to change two
- * fields you can already see is ceremony. The two fields ARE the header.
+ * 3.0 made the glyph and name fields the header itself, on the argument that a
+ * category is only those two things. It was also the reason the screen had no
+ * title you could read from arm's length, and an always-open text field is the
+ * one control on a page that steals the keyboard from a stray tap. Renaming is
+ * rare; reading is every visit. So the page reads, and `More` opens a sheet
+ * with `Rename or change icon` (the same `CategoryEditorSheet` an account or a
+ * new category uses) and `Archive`, which still asks first.
  *
- * ── ARCHIVE, NEVER DELETE, AND THE SCREEN SAYS WHY ────────────────────────
+ * ── ARCHIVE, NEVER DELETE ─────────────────────────────────────────────────
  *
  * Every amount in here is in the month, the year and the balance. Deleting the
  * category would either strand them or silently move three totals the user has
- * already read — so the screen ends with the danger zone every item's own screen
- * ends with (redesign §6), holding `Archive` alone, and the confirm it opens
- * states exactly what survives. `state/moneyStore.ts` makes the same argument
- * from the data side.
+ * already read, so the confirm states exactly what survives.
+ * `state/moneyStore.ts` makes the same argument from the data side.
  *
- * The window comes from `MoneyScreen` rather than being picked again here: this
- * screen is that screen's tile, opened. Landing on a different window from the
- * one you tapped through is the kind of small lie that makes a total untrustable.
+ * ── THE WINDOW AND THE ACCOUNT TRAVEL FROM THE TILE ───────────────────────
  *
- * THE SUBSECTION TRAVELS THE SAME WAY, and for the same reason: the tile said
- * `Transport 10,300` about Cash, so this screen is about Cash. A list that
- * quietly included the card spending would not add up to the figure that was
- * tapped.
+ * This screen is the tile, opened: the tile said `Transport 10,300` about Cash in
+ * December, so the total, the list and the bars are about Cash in December.
+ * Landing on a different window would make the figure that was tapped
+ * disagree with the one it opened. The chart ends on that month for the same
+ * reason (`lib/categoryDetailChart.ts`).
+ *
+ * ── THE BUDGET IS THE BUDGETS SCREEN'S SHEET ──────────────────────────────
+ *
+ * `Set budget` opens the same `BudgetSheet` and writes the same way (scale pin,
+ * alerts already crossed counted as said), rather than routing to the Budgets
+ * list, which this screen's props have no way to reach. A budget counts every
+ * account, so its line reads this calendar month across all of them — the
+ * figure the Budgets screen shows — even though the rest of the page is Cash.
+ * Expense categories only; an income has nothing to cap.
  */
 
 import { useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { KeyboardAwareScrollView } from '../components/KeyboardAware';
-import { Pressable } from '../components/Pressable';
+import { ScrollView, Text, View } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BudgetSheet } from '../components/BudgetSheet';
+import { CategoryEditorSheet } from '../components/CategoryEditorSheet';
 import { ConfirmSheet } from '../components/ConfirmSheet';
-import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { pressedStyle } from '../components/motion';
+import { Sheet, SheetCancel } from '../components/Sheet';
+import { DangerTextButton, PrimaryButton, SecondaryButton } from '../components/buttons';
+import { Card, IconTile, ListRow, SectionHeading } from '../components/ui';
+import { useMoneyScale } from '../hooks/useMoneyScale';
+import { useToday } from '../hooks/useToday';
+import { useLanguage, useT } from '../hooks/useT';
+import { budgetAlertsDue, budgetStatus } from '../lib/budgets';
 import {
-  AddRow,
-  DangerZone,
-  FieldWell,
-  Kicker,
-  ListCard,
-  Separator,
-} from '../components/primitives';
+  amountDateLabel,
+  barLayout,
+  categoryMonthTotals,
+  shortMonth,
+} from '../lib/categoryDetailChart';
+import { dayKey, monthNames, parseDay } from '../lib/days';
 import {
-  type Amount,
+  type Direction,
   type Interval,
   type MoneyAccount,
   type MoneyCategory,
   amountsIn,
   dayInWindow,
-  inAccount,
-  describeAmount,
   describeCount,
   describeInterval,
   formatMoney,
+  formatValue,
+  inAccount,
+  isTransferCategory,
 } from '../lib/money';
-import { dayKey } from '../lib/days';
-import { lastGlyph } from '../lib/glyph';
 import { useMoney } from '../state/moneyStore';
-import { useLanguage, useT } from '../hooks/useT';
 import { useSettings } from '../state/settingsStore';
-import { useMoneyScale } from '../hooks/useMoneyScale';
-import { palette } from '../theme/tokens';
+import { danger, fonts, gutter, palette, soft, typeScale } from '../theme/tokens';
 import type { ID } from '../types/models';
-import type { Direction } from '../lib/money';
+
+/** The plot under the bars. Short: it is a shape to glance at, not a chart to read. */
+const CHART_HEIGHT = 56;
 
 interface CategoryDetailScreenProps {
   category: MoneyCategory;
-  /** The subsection the tile was read through. Only its amounts are listed. */
+  /** The account the tile was read through. Only its amounts are listed. */
   account: MoneyAccount;
   /** The window the money screen was reading through when this was tapped. */
   interval: Interval;
   anchor: string;
-  /** Expenses or incomes — what the grid was showing. The header sums only that. */
+  /** Expenses or incomes — the category's own side. The total sums only that. */
   direction: Direction;
   onBack: () => void;
   onOpenAmount: (amountId: ID) => void;
@@ -111,131 +126,295 @@ export function CategoryDetailScreen({
 }: CategoryDetailScreenProps) {
   const t = useT();
   const lang = useLanguage();
+  const today = useToday();
+  const insets = useSafeAreaInsets();
   const amounts = useMoney((s) => s.amounts);
+  const budgets = useMoney((s) => s.budgets);
   const updateCategory = useMoney((s) => s.updateCategory);
   const archiveCategory = useMoney((s) => s.archiveCategory);
+  const setBudget = useMoney((s) => s.setBudget);
+  const pinScale = useMoney((s) => s.pinScale);
   const currency = useSettings((s) => s.currencyCode);
   const units = useMoneyScale();
 
-  const [archiving, setArchiving] = useState(false);
-  /*
-   * The name is a LOCAL DRAFT, committed on blur and on the way out.
-   *
-   * It was fed straight from the store, which trims and refuses an empty name —
-   * correctly, for a stored value, and fatally for one being typed: the space in
-   * "Eating out" was trimmed off under the cursor, so it came out "Eatingout",
-   * and clearing the field to retype it snapped the old name back. Same fix and
-   * same reason as the currency field in `MoneySettingsScreen`.
-   */
-  const [nameDraft, setNameDraft] = useState(category.name);
-  const commitName = () => {
-    if (nameDraft.trim() === '') setNameDraft(category.name);
-    else updateCategory(category.id, { name: nameDraft });
-  };
-  // Back commits too: leaving with the keyboard up unmounts the field before its
-  // blur can run.
-  const leave = () => {
-    commitName();
-    onBack();
-  };
+  /** One sheet at a time: `More`, then whichever of its doors was taken. */
+  const [sheet, setSheet] = useState<'more' | 'edit' | 'archive' | 'budget' | null>(null);
 
   const rows = useMemo(
     () => amountsIn(inAccount(amounts, account.id), category.id, interval, anchor),
     [amounts, account.id, category.id, interval, anchor],
   );
   /*
-   * The total of the DIRECTION the tile showed. It was expenses minus incomes,
+   * The total of the category's own direction. It was expenses minus incomes,
    * printed unsigned: 3,000 out and 5,000 in under "Family" read "2,000" — a
    * figure on neither tile, and one that looked like spending.
    */
   const total = rows.reduce((sum, row) => (row.direction === direction ? sum + row.value : sum), 0);
 
+  const windowDate = parseDay(anchor) ?? new Date();
+  const months = useMemo(
+    () =>
+      categoryMonthTotals(
+        amounts,
+        { categoryId: category.id, accountId: account.id, direction },
+        windowDate.getFullYear(),
+        windowDate.getMonth(),
+      ),
+    // `windowDate` is derived from `anchor`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [amounts, category.id, account.id, direction, anchor],
+  );
+
+  /* Budgets are expense-only and never on Transfer — `lib/budgets.ts`. */
+  const budgetable = direction === 'expense' && !isTransferCategory(category.id);
+  const todayDate = parseDay(today) ?? new Date();
+  const year = todayDate.getFullYear();
+  const month = todayDate.getMonth();
+  const held = (budgets ?? []).find((budget) => budget.categoryId === category.id);
+  const status = held ? budgetStatus(held, amounts, year, month, today) : null;
+
+  const noun = direction === 'expense' ? t('expense') : t('income');
+  const addLabel = isTransferCategory(category.id)
+    ? t('New transfer')
+    : t('Add {noun} to {name}', { noun, name: category.name });
+
   return (
     <View className="flex-1 bg-bg">
       <StatusBar style="light" />
-      <ScreenHeader title={category.name} onBack={leave} />
+      <ScreenHeader
+        title={category.name}
+        subtitle={`${account.name} · ${describeInterval(interval, anchor, lang)}`}
+        onBack={onBack}
+        leading={<IconTile glyph={category.glyph} size={48} color={palette.acc} />}
+        actions={[
+          {
+            key: 'more',
+            label: t('More'),
+            icon: 'more-horizontal',
+            accessibilityLabel: t('More for {name}', { name: category.name }),
+            onPress: () => setSheet('more'),
+          },
+        ]}
+      />
 
-      <KeyboardAwareScrollView
+      <ScrollView
         style={{ flex: 1 }}
-        keyboardShouldPersistTaps="never"
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text className="mx-lg mt-xs text-label text-ink-muted">
-          {account.glyph} {account.name} · {describeInterval(interval, anchor, lang)} ·{' '}
-          <Text className="tabular-nums text-green-bright">
-            {formatMoney(total, currency, units)}
+        <View
+          accessible
+          accessibilityLabel={`${formatMoney(total, currency, units)} ${
+            direction === 'expense' ? t('spent') : t('received')
+          }`}
+          style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}
+        >
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+            className="font-num-bold"
+            style={{
+              fontSize: 44,
+              lineHeight: 48,
+              letterSpacing: -1.6,
+              color: palette.ink,
+              fontVariant: ['tabular-nums'],
+              flexShrink: 1,
+            }}
+          >
+            {formatValue(total, units)}
           </Text>
-        </Text>
-
-        <View className="mx-lg mt-lg flex-row">
-          <View className="h-row w-row items-center justify-center rounded-surface border border-hairline bg-surface-alt">
-            <TextInput
-              value={category.glyph}
-              onChangeText={(text) => updateCategory(category.id, { glyph: lastGlyph(text) })}
-              cursorColor={palette.greenBright}
-              selectionColor={palette.greenBright}
-              accessibilityLabel={t('Category glyph')}
-              className="w-full text-center text-[22px] text-ink"
-            />
-          </View>
-          <View className="ml-md flex-1">
-            <FieldWell
-              value={nameDraft}
-              size="body"
-              onChangeText={setNameDraft}
-              onBlur={commitName}
-              accessibilityLabel={t('Category name')}
-            />
-          </View>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            className="font-ui-medium"
+            style={{ fontSize: 17, lineHeight: 22, color: palette.inkMuted }}
+          >
+            {`${currency} ${direction === 'expense' ? t('spent') : t('received')}`}
+          </Text>
         </View>
 
-        <Kicker className="mx-lg mb-sm mt-xl">{describeCount(rows.length, lang)}</Kicker>
+        <Card style={{ marginTop: 16 }}>
+          <MonthBars
+            months={months}
+            currency={currency}
+            units={units}
+            name={category.name}
+            spending={direction === 'expense'}
+          />
+          {budgetable ? (
+            <View
+              style={{
+                marginTop: 12,
+                paddingTop: 8,
+                borderTopWidth: 1,
+                borderTopColor: palette.hairline,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <Text
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.3}
+                className="font-ui"
+                style={{
+                  flex: 1,
+                  fontSize: 14,
+                  lineHeight: 20,
+                  color: status?.over ? danger : palette.inkMuted,
+                }}
+              >
+                {status
+                  ? t('{spent} of {limit} this month', {
+                      spent: formatValue(status.spent, units),
+                      limit: formatMoney(status.limit, currency, units),
+                    })
+                  : t('No monthly budget')}
+              </Text>
+              <SecondaryButton
+                label={status ? t('Change budget') : t('Set budget')}
+                tone="accent"
+                onPress={() => setSheet('budget')}
+              />
+            </View>
+          ) : null}
+        </Card>
 
+        <SectionHeading
+          title={t('Amounts')}
+          caption={describeCount(rows.length, lang)}
+          style={{ marginTop: 20 }}
+        />
         {rows.length > 0 ? (
-          <ListCard className="mx-lg">
-            {rows.map((row, index) => (
-              <View key={row.id}>
-                {index > 0 ? <Separator /> : null}
-                <AmountRow amount={row} currency={currency} onPress={() => onOpenAmount(row.id)} />
-              </View>
-            ))}
-          </ListCard>
+          rows.map((row, index) => {
+            const money = `${row.direction === 'income' ? '+' : ''}${formatMoney(
+              row.value,
+              currency,
+              units,
+            )}`;
+            const date = amountDateLabel(row, interval === 'month', lang);
+            const note = row.note.trim().split('\n')[0];
+            return (
+              <ListRow
+                key={row.id}
+                title={note === '' ? t('No note') : note}
+                value={money}
+                valueTone={row.direction === 'income' ? 'accent' : 'default'}
+                leading={
+                  <Text
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.3}
+                    className="font-ui"
+                    style={{ width: 68, fontSize: 13, lineHeight: 18, color: palette.inkMuted }}
+                  >
+                    {date}
+                  </Text>
+                }
+                onPress={() => onOpenAmount(row.id)}
+                accessibilityLabel={`${money}, ${date}${note ? `, ${note}` : ''}`}
+                accessibilityHint={t('Opens it to edit')}
+                divider={index < rows.length - 1}
+              />
+            );
+          })
         ) : (
-          <Text className="mx-lg text-label text-ink-faint">
-            {t('Nothing in {window}.', {
-              window: describeInterval(interval, anchor, lang).toLowerCase(),
-            })}
+          <Text
+            maxFontSizeMultiplier={1.3}
+            className="font-ui"
+            style={{ marginTop: 6, fontSize: 14, lineHeight: 20, color: palette.inkMuted }}
+          >
+            {interval === 'all'
+              ? t('Nothing recorded yet.')
+              : t('Nothing in {window}.', { window: describeInterval(interval, anchor, lang) })}
           </Text>
         )}
+      </ScrollView>
 
-        <View className="mx-lg">
-          <AddRow
-            label={t('Add to this category')}
-            onPress={() => onAddAmount(dayInWindow(interval, anchor, dayKey(new Date())))}
+      {/* THE one primary, in flow at the foot — the same place on every screen. */}
+      <View style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 16 + insets.bottom }}>
+        <PrimaryButton
+          label={addLabel}
+          icon="plus"
+          onPress={() => onAddAmount(dayInWindow(interval, anchor, dayKey(new Date())))}
+        />
+      </View>
+
+      {sheet === 'more' ? (
+        <Sheet title={category.name} onDismiss={() => setSheet(null)}>
+          <ListRow
+            title={t('Rename or change icon')}
+            icon="edit"
+            onPress={() => setSheet('edit')}
           />
-        </View>
+          <View style={{ marginTop: 12 }}>
+            <DangerTextButton label={t('Archive category')} onPress={() => setSheet('archive')} />
+          </View>
+          <SheetCancel label={t('Cancel')} onDismiss={() => setSheet(null)} />
+        </Sheet>
+      ) : null}
 
-        <View className="mx-lg mt-xl">
-          <DangerZone onArchive={() => setArchiving(true)} />
-        </View>
-      </KeyboardAwareScrollView>
+      {sheet === 'edit' ? (
+        <CategoryEditorSheet
+          title={t('Edit category')}
+          name={category.name}
+          glyph={category.glyph}
+          onSave={(name, glyph) => {
+            // An empty icon keeps the old one — the store refuses '' anyway.
+            updateCategory(category.id, glyph === '' ? { name } : { name, glyph });
+            setSheet(null);
+          }}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
 
-      {archiving ? (
+      {sheet === 'budget' ? (
+        <BudgetSheet
+          title={category.name}
+          start={{
+            id: category.id,
+            name: category.name,
+            glyph: category.glyph,
+            monthly: held?.monthly ?? 0,
+            alerts: held?.alerts === true,
+          }}
+          currency={currency}
+          scale={units}
+          onSave={(categoryId, monthly, alerts) => {
+            // As on the Budgets screen: the first figure pins the scale, and the
+            // thresholds this month has already crossed count as said.
+            pinScale(units);
+            setBudget(categoryId, monthly, alerts);
+            const state = useMoney.getState();
+            const crossed = budgetAlertsDue({
+              budgets: (state.budgets ?? []).filter((b) => b.categoryId === categoryId),
+              categories: state.categories,
+              amounts: state.amounts,
+              year,
+              month,
+              fired: state.budgetAlertsFired ?? [],
+            });
+            state.recordBudgetAlerts(crossed.record, year, month);
+            setSheet(null);
+          }}
+          onDismiss={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet === 'archive' ? (
         <ConfirmSheet
           tone="danger"
           title={t('Archive “{name}”?', { name: category.name })}
-          body={t(
-            'It leaves the grid and the chips. Every amount in it stays in the month, the year and the balance.',
-          )}
+          body={t('It leaves the grid. Its amounts stay in every total.')}
           confirmLabel={t('Archive it')}
           cancelLabel={t('Keep it')}
           onConfirm={() => {
             archiveCategory(category.id);
-            setArchiving(false);
+            setSheet(null);
             onBack();
           }}
-          onCancel={() => setArchiving(false)}
+          onCancel={() => setSheet(null)}
         />
       ) : null}
     </View>
@@ -244,37 +423,80 @@ export function CategoryDetailScreen({
 
 /* ------------------------------------------------------------------ */
 
-function AmountRow({
-  amount,
+/**
+ * Six bars and their month names. The plot is as wide as the card turns out
+ * to be (`onLayout`), never a fixed 322: a fixed width is a chart that runs off
+ * a 360 dp phone or floats in the middle of a tablet. The window's month is the
+ * one lit bar; the others are quiet ink, so the shape is read and the answer is
+ * the bar that matches the total above.
+ */
+function MonthBars({
+  months,
   currency,
-  onPress,
+  units,
+  name,
+  spending,
 }: {
-  amount: Amount;
-  /** Passed down rather than read here: the lib formats, the screen decides. */
+  months: ReturnType<typeof categoryMonthTotals>;
   currency: string;
-  onPress: () => void;
+  units: number;
+  name: string;
+  spending: boolean;
 }) {
+  const t = useT();
   const lang = useLanguage();
-  const units = useMoneyScale();
-  const detail = describeAmount(amount, lang);
+  const [width, setWidth] = useState(0);
+  const rects = barLayout(
+    months.map((m) => m.total),
+    width,
+    CHART_HEIGHT,
+  );
+  const last = months.length - 1;
+  const spoken = `${t(spending ? 'Spent on {name}, last 6 months' : 'Received in {name}, last 6 months', { name })}: ${months
+    .map((m) => `${monthNames(lang)[m.month]} ${formatMoney(m.total, currency, units)}`)
+    .join(', ')}`;
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${formatMoney(amount.value, currency, units)}. ${detail}`}
-      style={pressedStyle}
-      className="h-row-lg flex-row items-center px-lg"
-    >
-      <View className="flex-1 pr-md">
-        <Text numberOfLines={1} className="text-body tabular-nums text-ink">
-          {amount.direction === 'income' ? '+' : ''}
-          {formatMoney(amount.value, currency, units)}
-        </Text>
-        <Text numberOfLines={1} className="mt-[2px] text-label tabular-nums text-ink-faint">
-          {detail}
-        </Text>
+    <View accessible accessibilityRole="image" accessibilityLabel={spoken}>
+      <View
+        onLayout={(event) => setWidth(Math.floor(event.nativeEvent.layout.width))}
+        style={{ height: CHART_HEIGHT }}
+      >
+        {width > 0 ? (
+          <Svg width={width} height={CHART_HEIGHT}>
+            {rects.map((rect, index) => (
+              <Rect
+                key={index}
+                x={rect.x}
+                y={rect.y}
+                width={rect.width}
+                height={rect.height}
+                rx={Math.min(6, rect.width / 2, rect.height / 2)}
+                fill={index === last ? palette.acc : soft.outline}
+              />
+            ))}
+          </Svg>
+        ) : null}
       </View>
-      <Icon name="chevron-right" size={16} color={palette.inkFaint} />
-    </Pressable>
+      <View style={{ marginTop: 6, flexDirection: 'row' }}>
+        {months.map((m, index) => (
+          <Text
+            key={`${m.year}-${m.month}`}
+            maxFontSizeMultiplier={1.2}
+            className={index === last ? 'font-ui-semibold' : 'font-ui'}
+            style={[
+              typeScale.label,
+              {
+                flex: 1,
+                textAlign: 'center',
+                fontFamily: index === last ? fonts.uiSemibold : fonts.ui,
+                color: index === last ? palette.acc : palette.inkMuted,
+              },
+            ]}
+          >
+            {shortMonth(m.month, lang)}
+          </Text>
+        ))}
+      </View>
+    </View>
   );
 }

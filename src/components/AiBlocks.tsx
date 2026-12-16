@@ -1,67 +1,65 @@
 /**
- * AiBlocks — how each kind of chat message is drawn.
+ * AiBlocks — how each kind of chat message is drawn (3.1).
  *
- *   UserBubble    what was asked, right-aligned, on the lit tint
- *   TextAnswer    `GEMINI` and a short paragraph
- *   SummaryCard   up to three stats, bars, rows in a well, notes
+ *   UserBubble    what was asked, right-aligned, a light ink bubble
+ *   AnswerCard    one answer: its sentences and its breakdown in one `Card`
+ *   SummaryBody   up to three stats, mini bars, rows, notes — inside a card
+ *   SummaryCard   a summary on its own card (the same body)
  *   Typing        three dots, and how much of the log is being read
  *   ErrorAnswer   one sentence, and `Try again`
  *
- * ── A SUMMARY IS DRAWN IN THE APP'S OWN VOCABULARY ─────────────────────────
+ * ── AN ANSWER IS ONE CARD ─────────────────────────────────────────────────
  *
- * The stats are the hero's `HeroStat` at a smaller step, the bars are the one
- * gradient the ✓ marks use (the tallest bar only, because one lit thing per card
- * is the rule), and the rows sit in a `well` the way the home screen's Recent
- * list does. An answer from the assistant should read as another screen of this
- * app rather than as a pasted web page — which is also why every value is
- * tabular and nothing here carries a colour the palette does not have.
+ * 3.0 opened every answer with a green `AI COACH` kicker and floated the text on
+ * the page with the numbers in a separate glass card. The mockup draws one card
+ * per answer — sentence first, breakdown under it — and that is what an answer
+ * is: a reply, not a reply and an attachment. Which blocks share a card is
+ * `lib/aiChatLayout.groupAnswerBlocks`; the suggested-changes card stays its own
+ * (`AiChangesCard`), because it is the one thing here that asks for a tap.
  *
- * `trend: down` is `ink-muted` and not red, for the reason `trending-down` is:
- * green means progress in this app, and its absence is not an alarm.
+ * ── THE BARS LIE DOWN ─────────────────────────────────────────────────────
+ *
+ * 3.0's bars stood up, 58 dp, with the label under each and the value over it —
+ * twelve of them left three characters of label each. Now each bar is a row: the
+ * name, its value on the right, and a 4 dp `ProgressBar` under them, scaled to
+ * the largest (`barFractions`). The largest is in the accent, the rest at half
+ * strength: one lit thing per card. Every value is tabular Manrope, and nothing
+ * carries a colour the palette does not have.
+ *
+ * `trend: down` is muted and not red, for the reason `trending-down` is: the
+ * model's rows are as often incomes as costs, and a fall is not an alarm.
  */
 
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
-import { BubblePressable } from './bubbles';
-import { GlassSurface } from './glass';
+import { TextButton } from './buttons';
 import { Icon } from './Icon';
-import { pressedStyle } from './motion';
+import { Card, ProgressBar } from './ui';
 import { useMotionScale } from '../hooks/useMotionScale';
 import { useT } from '../hooks/useT';
 import type { SummaryBlock } from '../lib/ai/aiSchema';
-import { statFontSize } from '../lib/stepperFont';
-import { glassTier, gradientFill, greenSteps, palette, radius } from '../theme/tokens';
+import { barFractions, compactValue } from '../lib/aiChatLayout';
+import { rgba } from '../lib/theme';
+import type { ChatBlock, ChangesChatBlock } from '../state/aiStore';
+import { fonts, palette, radius, soft } from '../theme/tokens';
 
-/** The 10 px green kicker every answer opens with. */
-function AnswerKicker({ children }: { children: string }) {
-  return (
-    <Text
-      maxFontSizeMultiplier={1.3}
-      style={{ fontSize: 12.5, letterSpacing: 1.2 }}
-      className="mb-xs font-semibold uppercase text-green-bright"
-    >
-      {children}
-    </Text>
-  );
-}
+const BODY = { fontFamily: fonts.ui, fontSize: 15, lineHeight: 22 } as const;
+const NUM = { fontFamily: fonts.num, fontVariant: ['tabular-nums' as const] };
 
 export function UserBubble({ text }: { text: string }) {
   return (
     <View style={{ alignSelf: 'flex-end', maxWidth: '82%' }}>
       <View
         style={{
-          backgroundColor: glassTier.lit.tint,
-          borderColor: glassTier.lit.border,
-          borderWidth: 1,
-          borderRadius: 18,
+          backgroundColor: 'rgba(236,241,238,0.1)',
+          borderRadius: 20,
           borderBottomRightRadius: 6,
           paddingHorizontal: 14,
           paddingVertical: 10,
         }}
       >
-        <Text style={{ fontSize: 15, lineHeight: 21 }} className="text-ink">
+        <Text maxFontSizeMultiplier={1.3} style={[BODY, { color: palette.ink }]}>
           {text}
         </Text>
       </View>
@@ -69,183 +67,234 @@ export function UserBubble({ text }: { text: string }) {
   );
 }
 
+/** A paragraph of an answer, bare — it sits inside the answer's card. */
 export function TextAnswer({ text }: { text: string }) {
-  const t = useT();
   return (
-    <View style={{ maxWidth: '94%' }}>
-      <AnswerKicker>{t('AI coach')}</AnswerKicker>
-      <Text style={{ fontSize: 15, lineHeight: 22 }} className="text-ink">
-        {text}
-      </Text>
-    </View>
+    <Text maxFontSizeMultiplier={1.3} style={[BODY, { color: palette.ink }]}>
+      {text}
+    </Text>
   );
 }
 
-/** `187 400` → `187k`: a bar's label has room for four characters. */
-function compact(value: number): string {
-  if (value >= 10_000) return `${Math.round(value / 1000)}k`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  return String(Math.round(value * 10) / 10);
+/** Consecutive text and summary blocks of one answer, in one card. */
+export function AnswerCard({
+  blocks,
+}: {
+  blocks: readonly Exclude<ChatBlock, ChangesChatBlock>[];
+}) {
+  return (
+    <Card padding={16} style={{ gap: 14 }}>
+      {blocks.map((block, index) =>
+        block.type === 'text' ? (
+          <TextAnswer key={index} text={block.text} />
+        ) : (
+          <SummaryBody key={index} block={block} />
+        ),
+      )}
+    </Card>
+  );
 }
 
-const BAR_HEIGHT = 58;
-
+/** A summary on a card of its own. */
 export function SummaryCard({ block }: { block: SummaryBlock }) {
-  /* Scaled to the tallest bar, whatever its size: the floor of 1 drew rates and
-     fractions (0.2, 0.4) at a fifth of the height and lit none of them as top. */
-  const peak = block.bars ? Math.max(0, ...block.bars.map((b) => b.value)) : 0;
-  const max = peak > 0 ? peak : 1;
   return (
-    <GlassSurface tier="card" radius={radius.card} shadow="e1" flat>
-      <View style={{ padding: 16 }}>
-        {block.title ? <AnswerKicker>{block.title}</AnswerKicker> : null}
+    <Card padding={16}>
+      <SummaryBody block={block} />
+    </Card>
+  );
+}
 
-        {block.stats ? (
-          <View className="mt-sm flex-row">
-            {block.stats.map((stat) => (
-              <View key={stat.label} className="flex-1 pr-sm">
-                <Text
-                  maxFontSizeMultiplier={1.3}
-                  numberOfLines={1}
-                  style={{ fontSize: 12.5, letterSpacing: 1 }}
-                  className="font-semibold uppercase text-ink-faint"
-                >
-                  {stat.label}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  /* Sized from the value, not `adjustsFontSizeToFit`: in a
-                     flex-1 cell Android fits it before the row has a width,
-                     and the number opened at its smallest. */
-                  style={{ fontSize: statFontSize(stat.value), lineHeight: 24 }}
-                  className="mt-[2px] font-semibold tabular-nums text-ink"
-                >
-                  {stat.value}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
+/** The heading over a summary: 15 px semibold ink, not a green kicker. */
+function SummaryTitle({ children }: { children: string }) {
+  return (
+    <Text
+      maxFontSizeMultiplier={1.3}
+      accessibilityRole="header"
+      style={{ fontFamily: fonts.uiSemibold, fontSize: 15, lineHeight: 20, color: palette.ink }}
+    >
+      {children}
+    </Text>
+  );
+}
 
-        {block.bars ? (
-          <View className="mt-lg flex-row items-end" style={{ gap: 6 }}>
-            {block.bars.map((bar, index) => {
-              const top = bar.value === max;
-              return (
-                <View key={`${bar.label}-${index}`} className="flex-1 items-center">
+export function SummaryBody({ block }: { block: SummaryBlock }) {
+  const bars = block.bars ? barFractions(block.bars.map((bar) => bar.value)) : null;
+  return (
+    <View style={{ gap: 14 }}>
+      {block.title ? <SummaryTitle>{block.title}</SummaryTitle> : null}
+
+      {block.stats ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {block.stats.map((stat) => (
+            <View key={stat.label} style={{ flex: 1, minWidth: 0 }}>
+              <Text
+                maxFontSizeMultiplier={1.3}
+                numberOfLines={1}
+                style={{
+                  fontFamily: fonts.ui,
+                  fontSize: 12.5,
+                  lineHeight: 16,
+                  color: palette.inkMuted,
+                }}
+              >
+                {stat.label}
+              </Text>
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.2}
+                style={[
+                  NUM,
+                  { fontFamily: fonts.numBold, fontSize: 18, lineHeight: 24, color: palette.ink },
+                ]}
+              >
+                {stat.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {block.bars && bars ? (
+        <View style={{ gap: 10 }}>
+          {block.bars.map((bar, index) => {
+            const top = index === bars.top;
+            return (
+              <View
+                key={`${bar.label}-${index}`}
+                accessible
+                accessibilityLabel={`${bar.label}, ${compactValue(bar.value)}`}
+                style={{ gap: 6 }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
                   <Text
                     numberOfLines={1}
-                    style={{ fontSize: 12.5 }}
-                    className={[
-                      'mb-xs tabular-nums',
-                      top ? 'text-green-bright' : 'text-ink-faint',
-                    ].join(' ')}
-                  >
-                    {compact(bar.value)}
-                  </Text>
-                  <View
+                    maxFontSizeMultiplier={1.3}
                     style={{
-                      width: '100%',
-                      height: Math.max(3, Math.round((bar.value / max) * BAR_HEIGHT)),
-                      borderRadius: 6,
-                      overflow: 'hidden',
-                      backgroundColor: top ? undefined : greenSteps()[0],
+                      flex: 1,
+                      fontFamily: fonts.uiMedium,
+                      fontSize: 14,
+                      lineHeight: 18,
+                      color: palette.ink,
                     }}
-                  >
-                    {top ? (
-                      <LinearGradient
-                        {...gradientFill()}
-                        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                      />
-                    ) : null}
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontSize: 12.5 }}
-                    className="mt-xs text-ink-faint"
                   >
                     {bar.label}
                   </Text>
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
-
-        {block.rows ? (
-          <GlassSurface tier="well" radius={14} flat className="mt-lg">
-            {block.rows.map((row, index) => (
-              <View
-                key={`${row.label}-${index}`}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingHorizontal: 14,
-                  paddingVertical: 10,
-                  borderTopWidth: index > 0 ? 1 : 0,
-                  borderTopColor: palette.hairline,
-                }}
-              >
-                <View className="flex-1 pr-sm">
-                  <Text numberOfLines={1} style={{ fontSize: 14 }} className="text-ink">
-                    {row.label}
-                  </Text>
                   <Text
                     numberOfLines={1}
-                    className="mt-[1px] text-[12.5px] tabular-nums text-ink-faint"
+                    maxFontSizeMultiplier={1.3}
+                    style={[NUM, { fontSize: 14, lineHeight: 18, color: palette.ink }]}
                   >
-                    {row.value}
+                    {compactValue(bar.value)}
                   </Text>
                 </View>
-                {row.trend === 'up' || row.trend === 'down' ? (
-                  <View style={{ marginRight: 6 }}>
-                    <Icon
-                      name={row.trend === 'up' ? 'trending-up' : 'trending-down'}
-                      size={14}
-                      color={row.trend === 'up' ? palette.greenBright : palette.inkMuted}
-                    />
-                  </View>
-                ) : null}
-                {row.delta ? (
-                  <Text
-                    numberOfLines={1}
-                    style={{ minWidth: 48, textAlign: 'right', fontSize: 13 }}
-                    className={[
-                      'font-semibold tabular-nums',
-                      row.trend === 'up' ? 'text-green-bright' : 'text-ink-muted',
-                    ].join(' ')}
-                  >
-                    {row.delta}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
-          </GlassSurface>
-        ) : null}
-
-        {block.notes ? (
-          <View className="mt-md">
-            {block.notes.map((note, index) => (
-              <View key={index} className="mt-sm flex-row">
-                <View
-                  style={{
-                    width: 4,
-                    height: 4,
-                    borderRadius: 2,
-                    marginTop: 8,
-                    marginRight: 10,
-                    backgroundColor: palette.greenBright,
-                  }}
+                <ProgressBar
+                  fraction={bars.fractions[index] ?? 0}
+                  over={false}
+                  color={top ? palette.acc : rgba(palette.acc, 0.5)}
                 />
-                <Text style={{ fontSize: 14, lineHeight: 20 }} className="flex-1 text-ink-muted">
-                  {note}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {block.rows ? (
+        <View style={{ borderRadius: radius.inner, backgroundColor: soft.fill }}>
+          {block.rows.map((row, index) => (
+            <View
+              key={`${row.label}-${index}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                gap: 8,
+                borderTopWidth: index > 0 ? 1 : 0,
+                borderTopColor: palette.hairline,
+              }}
+            >
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    fontFamily: fonts.uiMedium,
+                    fontSize: 14,
+                    lineHeight: 18,
+                    color: palette.ink,
+                  }}
+                >
+                  {row.label}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={[NUM, { fontSize: 13, lineHeight: 18, color: palette.inkMuted }]}
+                >
+                  {row.value}
                 </Text>
               </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
-    </GlassSurface>
+              {row.trend === 'up' || row.trend === 'down' ? (
+                <Icon
+                  name={row.trend === 'up' ? 'trending-up' : 'trending-down'}
+                  size={14}
+                  color={row.trend === 'up' ? palette.acc : palette.inkMuted}
+                />
+              ) : null}
+              {row.delta ? (
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={[
+                    NUM,
+                    {
+                      minWidth: 48,
+                      textAlign: 'right',
+                      fontSize: 13,
+                      lineHeight: 18,
+                      color: row.trend === 'up' ? palette.acc : palette.inkMuted,
+                    },
+                  ]}
+                >
+                  {row.delta}
+                </Text>
+              ) : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {block.notes ? (
+        <View style={{ gap: 6 }}>
+          {block.notes.map((note, index) => (
+            <View key={index} style={{ flexDirection: 'row' }}>
+              <View
+                style={{
+                  width: 4,
+                  height: 4,
+                  borderRadius: 2,
+                  marginTop: 8,
+                  marginRight: 10,
+                  backgroundColor: palette.acc,
+                }}
+              />
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{
+                  flex: 1,
+                  fontFamily: fonts.ui,
+                  fontSize: 14,
+                  lineHeight: 20,
+                  color: palette.inkMuted,
+                }}
+              >
+                {note}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -292,7 +341,7 @@ function Dot({ delay }: { delay: number }) {
         height: 6,
         marginHorizontal: 2.5,
         borderRadius: 3,
-        backgroundColor: palette.greenBright,
+        backgroundColor: palette.acc,
         opacity: nodes.opacity,
         transform: [{ translateY: nodes.rise }],
       }}
@@ -302,49 +351,51 @@ function Dot({ delay }: { delay: number }) {
 
 export function Typing({ caption }: { caption: string }) {
   return (
-    <View className="flex-row items-center">
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <View
         style={{
           height: 36,
           paddingHorizontal: 14,
           borderRadius: radius.pill,
           borderWidth: 1,
-          borderColor: glassTier.card.border,
-          backgroundColor: glassTier.card.tint,
+          borderColor: soft.edge,
+          backgroundColor: soft.fill,
+          flexDirection: 'row',
+          alignItems: 'center',
         }}
-        className="flex-row items-center"
       >
         <Dot delay={0} />
         <Dot delay={160} />
         <Dot delay={320} />
       </View>
-      <Text className="ml-md text-label text-ink-faint">{caption}</Text>
+      <Text
+        maxFontSizeMultiplier={1.3}
+        style={{
+          marginLeft: 12,
+          flexShrink: 1,
+          fontFamily: fonts.ui,
+          fontSize: 13,
+          lineHeight: 18,
+          color: palette.inkMuted,
+        }}
+      >
+        {caption}
+      </Text>
     </View>
   );
 }
 
+/** One sentence of what went wrong, and — on the last one only — `Try again`. */
 export function ErrorAnswer({ text, onRetry }: { text: string; onRetry?: () => void }) {
   const t = useT();
   return (
-    <View style={{ maxWidth: '94%' }}>
-      <AnswerKicker>{t('AI coach')}</AnswerKicker>
-      <Text style={{ fontSize: 15, lineHeight: 22 }} className="text-ink-muted">
+    <Card padding={16} style={{ gap: 4 }}>
+      <Text maxFontSizeMultiplier={1.3} style={[BODY, { color: palette.inkMuted }]}>
         {text}
       </Text>
       {onRetry ? (
-        <BubblePressable
-          onPress={onRetry}
-          radius="pill"
-          accessibilityRole="button"
-          accessibilityLabel={t('Try again')}
-          style={(state) => [
-            pressedStyle(state),
-            { height: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-          ]}
-        >
-          <Text className="text-label font-semibold text-green-bright">{t('Try again')}</Text>
-        </BubblePressable>
+        <TextButton label={t('Try again')} tone="accent" align="start" onPress={onRetry} />
       ) : null}
-    </View>
+    </Card>
   );
 }

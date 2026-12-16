@@ -463,7 +463,7 @@ export function AppShell() {
     }
 
     if (top?.name === 'recurring') {
-      return <RecurringScreen onBack={pop} />;
+      return <RecurringScreen onBack={pop} onToast={setToast} />;
     }
 
     if (top?.name === 'insights') {

@@ -20,8 +20,9 @@ of Momentum at 3.0.0, where it was the money section of a three-section app.
 
 - **Stack** — Expo (React Native) + TypeScript + NativeWind + Zustand, persisted
   to AsyncStorage. No account, no server, no cloud build.
-- **Design** — near-black glass, tabular numerals, and a three-colour theme
-  (eight presets plus your own three). Dark only.
+- **Design** — near-black, Inter and Manrope, labelled buttons everywhere, and a
+  three-colour theme (eight presets plus your own three). Dark only. The 3.1
+  redesign lives in Claude Design: "Momentum Expenses redesign".
 
 ```bash
 npm ci                   # exactly the locked tree — see BUILD_ANDROID.md
@@ -36,7 +37,7 @@ npm run lint
 | | |
 | --- | --- |
 | Backups happen on their own | pick a folder once and the whole log is written into it every week, four copies deep, without being asked. Settings states the age of the last one — `Today`, `12 days ago`, `Never` — because a backup you have to remember is a backup you do not have |
-| Русский, and English | the app ships in Russian. `РУ` / `EN` in the top-right corner of Settings, two letters in their own script so the switch is legible to somebody who cannot read the screen it is on. Nothing is stored translated — the tabs, the muscle groups and the section names are identifiers in English underneath — so switching language mid-session moves nothing but the words |
+| English |  the interface is English only since 3.1.0. A backup or settings blob from 3.0.x that says Russian simply opens in English |
 | Bubbles | every button, row, chip and tab opens a ring from the point your thumb landed. It costs nothing at rest and it is the whole app answering a touch the same way |
 | Money | an all-time balance that does not move when the window does, expenses and incomes as a selector rather than a summary, and a grid of categories. **Tap a category and the editor opens on it** — in the direction you are reading, and **on the day you are reading**, so stepping back to the 16th and tapping `Food` records the 16th rather than today. A taxi is Transport, a number, Save. **Long press** for `Edit category`, or for the direction a tap cannot reach |
 | An amount belongs to a day, or to a whole month | rent is not spent on the 3rd. A whole-month amount counts towards the month, the year and the balance, and towards no single day — every screen that shows one says so |

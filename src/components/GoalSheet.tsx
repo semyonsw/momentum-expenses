@@ -1,37 +1,49 @@
 /**
- * GoalSheet — add or edit one savings goal (M5).
+ * GoalSheet — add or edit one savings goal (M5; 3.1 layout).
  *
- *   SAVINGS GOAL
- *   [ 💻 ] [ New laptop                ]
+ *   New laptop
+ *   Icon    Name
+ *   [ 💻 ]  [ New laptop                ]
+ *   Target · AMD
  *   ( −5,000 )    650,000    ( +5,000 )
- *   SUBSECTION ( 💵 Cash ) ( 🏦 Savings )
- *   A date to reach it by                        ( ● )
- *   By                        March 2027   ( − ) ( + )
+ *   Account
+ *   (💵 Cash) (🏦 Savings)
+ *   The goal fills as this account's balance grows.
+ *   A date to reach it by               On (●━)
+ *   By                     March 2027  (−) (+)
  *   [ Save ]
- *   Delete this goal…
+ *   Cancel
+ *   ─────────────
+ *   Delete this goal                    ← coral, opens the screen's confirm
+ *
+ * Every input has its name above it (3.1): 3.0 showed one `NAME` kicker over a
+ * glyph field and a name field side by side, and the glyph field read as a
+ * second, unlabelled box. Now each says what it is.
  *
  * The date steps by MONTHS and lands on the month's last day: "by March" is how
  * people set a savings date, and a day picker would ask for a precision nobody
  * has. Off means "someday" — the goal shows its progress and no monthly figure.
  *
- * Deleting follows the destructive rule (U19); the confirm is the screen's. It
- * removes the goal and nothing else: the money is in its subsection either way.
+ * Deleting follows the destructive rule (U19): the coral word here opens the
+ * screen's danger confirm. It removes the goal and nothing else: the money is
+ * in its account either way.
  */
 
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { PlanFigure } from './PlanFigure';
-import { Sheet, SheetCancel } from './Sheet';
 import {
-  DangerFootAction,
-  FieldWell,
-  Kicker,
-  PrimaryButton,
-  SelectChip,
-  StepperRow,
-  SwitchRow,
-} from './primitives';
+  ChipRow,
+  FieldHint,
+  FieldLabel,
+  SheetFoot,
+  StepField,
+  SwitchField,
+} from './PlanSheetFields';
+import { PlanFigure } from './PlanFigure';
+import { Sheet } from './Sheet';
+import { FieldWell } from './primitives';
+import { Chip } from './ui';
 import { useLanguage, useT } from '../hooks/useT';
 import { formatMonth, parseDay } from '../lib/days';
 import { lastGlyph } from '../lib/glyph';
@@ -59,7 +71,7 @@ export function GoalSheet({
 }: {
   title: string;
   initial: GoalDraft;
-  /** Live subsections only. */
+  /** Live accounts only. */
   accounts: readonly MoneyAccount[];
   today: string;
   currency: string;
@@ -78,19 +90,20 @@ export function GoalSheet({
 
   return (
     <Sheet title={title} onDismiss={onDismiss}>
-      <Kicker className="mb-sm">{t('Name')}</Kicker>
-      <View className="flex-row" style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ width: 64 }}>
+          <FieldLabel first>{t('Icon')}</FieldLabel>
           <FieldWell
             value={draft.glyph}
             placeholder="🎯"
             // By grapheme, like every other glyph field: two CODE POINTS cut a
             // ZWJ emoji in half and kept two pictures when one replaced another.
             onChangeText={(text) => patch({ glyph: lastGlyph(text) })}
-            accessibilityLabel={t('Glyph')}
+            accessibilityLabel={t('Icon')}
           />
         </View>
-        <View className="flex-1">
+        <View style={{ flex: 1 }}>
+          <FieldLabel first>{t('Name')}</FieldLabel>
           <FieldWell
             value={draft.name}
             placeholder={t('e.g. New laptop')}
@@ -100,7 +113,7 @@ export function GoalSheet({
         </View>
       </View>
 
-      <Kicker className="mb-sm mt-lg">{`${t('Target')} · ${currency}`}</Kicker>
+      <FieldLabel>{`${t('Target')} · ${currency}`}</FieldLabel>
       <PlanFigure
         value={draft.target}
         onChange={(target) => patch({ target })}
@@ -109,55 +122,50 @@ export function GoalSheet({
         accessibilityLabel={t('Target in {currency}', { currency })}
       />
 
-      <Kicker className="mb-sm mt-lg">{t('Account')}</Kicker>
-      <View className="flex-row flex-wrap">
+      <FieldLabel>{t('Account')}</FieldLabel>
+      <ChipRow>
         {accounts.map((account) => (
-          <SelectChip
+          <Chip
             key={account.id}
-            label={`${account.glyph} ${account.name}`}
+            label={account.name}
+            glyph={account.glyph}
             selected={account.id === draft.accountId}
             onPress={() => patch({ accountId: account.id })}
           />
         ))}
-      </View>
-      <Text className="text-label text-ink-faint">
-        {t('Its balance is the progress: move money in with a transfer and the goal fills.')}
-      </Text>
+      </ChipRow>
+      <FieldHint>{t('The goal fills as this account’s balance grows.')}</FieldHint>
 
-      <View className="mt-md">
-        <SwitchRow
-          label={t('A date to reach it by')}
-          hint={t('Then it says what a month needs.')}
-          value={draft.by !== null}
-          onChange={(on) => patch({ by: on ? monthEndAhead(today, offset) : null })}
-        />
-        {draft.by && byDate ? (
-          <StepperRow
-            label={t('By')}
-            value={formatMonth(byDate.getFullYear(), byDate.getMonth(), lang)}
-            onDecrease={() => patch({ by: monthEndAhead(today, Math.max(0, offset - 1)) })}
-            onIncrease={() => patch({ by: monthEndAhead(today, Math.min(240, offset + 1)) })}
-          />
-        ) : null}
-      </View>
-
-      <View className="mt-xl">
-        <PrimaryButton
-          label={t('Save')}
-          onPress={() => {
-            if (ready) onSave(draft);
-          }}
-        />
-        <SheetCancel label={t('Cancel')} onDismiss={onDismiss} />
-      </View>
-      {onDelete ? (
-        <DangerFootAction
-          label={t('Delete this goal')}
-          hint={t('The money stays where it is.')}
-          onPress={onDelete}
-          className="mt-md"
+      <SwitchField
+        label={t('A date to reach it by')}
+        hint={t('Then it says what a month needs.')}
+        value={draft.by !== null}
+        onChange={(on) => patch({ by: on ? monthEndAhead(today, offset) : null })}
+      />
+      {draft.by && byDate ? (
+        <StepField
+          label={t('By')}
+          value={formatMonth(byDate.getFullYear(), byDate.getMonth(), lang)}
+          onDecrease={() => patch({ by: monthEndAhead(today, Math.max(0, offset - 1)) })}
+          onIncrease={() => patch({ by: monthEndAhead(today, Math.min(240, offset + 1)) })}
         />
       ) : null}
+
+      <SheetFoot
+        saveLabel={t('Save')}
+        canSave={ready}
+        onSave={() => onSave(draft)}
+        onDismiss={onDismiss}
+        danger={
+          onDelete
+            ? {
+                label: t('Delete this goal'),
+                hint: t('The money stays where it is.'),
+                onPress: onDelete,
+              }
+            : undefined
+        }
+      />
     </Sheet>
   );
 }

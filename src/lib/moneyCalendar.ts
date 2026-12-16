@@ -327,7 +327,6 @@ export function describeSpendDay(
     count: cell.count,
     amounts: plural(cell.count, lang, {
       one: t('amount', lang),
-      few: 'суммы',
       many: t('amounts', lang),
     }),
   });

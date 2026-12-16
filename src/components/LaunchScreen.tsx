@@ -244,7 +244,6 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
 
   const chipLabel = plural(accountCount, {
     one: t('account'),
-    few: 'счёта',
     many: t('accounts'),
   });
 
